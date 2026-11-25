@@ -15,11 +15,47 @@ import { AnioLectivoCalendarizacion } from '../catalogos/entities/anioLectivoCal
 import { NotaCualitativa } from '../catalogos/entities/notaCualitativa.entity';
 import { Centro } from '../centroEducativo/entities/centro.entity';
 import { EsquelaPdfService } from './esquela_head/esquela-pdf.service';
+import { RendimientoController } from './rendimiento/rendimiento.controller';
+import { RendimientoService } from './rendimiento/rendimiento.service';
+import { RendimientoGrupo } from './rendimiento/entities/rendimiento-grupo.entity';
+import { RendimientoAsignatura } from './rendimiento/entities/rendimiento-asignatura.entity';
+import { Grupos } from '../organizacionEscolar/entities/grupos.entity';
+import { GrupoAsignaturaDocente } from '../organizacionEscolar/entities/GrupoAsignaturaDocente.entity';
+import { GradesEntity } from '../catalogos';
+import { User } from '../auth/entities';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([EsquelaRow, EsquelaHeadEntity, AnioLectivoCalendarizacion, NotaCualitativa, Centro])],
-  controllers: [EsquelaRowController, EsquelaHeadController, EsquelasController],
-  providers: [EsquelaRowService, EsquelaHeadService, EsquelaResumenService, NotaCualitativaService, PromediosService, CorteEstadoService, EsquelaPdfService],
+  imports: [
+    TypeOrmModule.forFeature([
+      EsquelaRow,
+      EsquelaHeadEntity,
+      AnioLectivoCalendarizacion,
+      NotaCualitativa,
+      Centro,
+      RendimientoGrupo,
+      RendimientoAsignatura,
+      Grupos,
+      GrupoAsignaturaDocente,
+      GradesEntity,
+      User,
+    ]),
+  ],
+  controllers: [
+    EsquelaRowController,
+    EsquelaHeadController,
+    EsquelasController,
+    RendimientoController,
+  ],
+  providers: [
+    EsquelaRowService,
+    EsquelaHeadService,
+    EsquelaResumenService,
+    NotaCualitativaService,
+    PromediosService,
+    CorteEstadoService,
+    EsquelaPdfService,
+    RendimientoService,
+  ],
   exports: [TypeOrmModule, NotaCualitativaService, PromediosService],
 })
 export class CalificacionesModule { }
