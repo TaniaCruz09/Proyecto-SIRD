@@ -86,8 +86,10 @@ export function ClonarEstructuraCard({
           Preparar el año lectivo
         </CardTitle>
         <p className="text-sm text-slate-500">
-          Copia la organización, los grupos, las materias, la periodización y
-          los cortes del año anterior. Los docentes se asignan después.
+          Copia la organización, las materias, la periodización y los cortes del
+          año anterior. Cada grupo avanza al grado siguiente (Séptimo A → Octavo
+          A); los grupos del último grado no se copian. Los docentes se asignan
+          después.
         </p>
       </CardHeader>
 

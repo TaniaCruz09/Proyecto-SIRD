@@ -18,6 +18,7 @@ import {
   FaGraduationCap,
   FaHome,
   FaLayerGroup,
+  FaLevelUpAlt,
   FaListAlt,
   FaTimes,
   FaMapMarkedAlt,
@@ -67,7 +68,6 @@ const catalogSubmenu = [
 const organizacionEscolarSubmenu = [
   { label: 'Organizacion Escolar', href: '/organizacion', icon: FaUser },
   { label: 'Grupos Educativos', href: '/registerGroups', icon: FaChalkboardTeacher },
-  { label: 'Promoción de estudiantes', href: '/promocion', icon: FaUserGraduate },
 ]
 
 function NavbarAdmin() {
@@ -381,6 +381,15 @@ function NavbarAdmin() {
               >
                 <FaUserGraduate />
                 <span className="whitespace-nowrap">Registro Estudiante</span>
+              </Link>
+
+              <Link
+                href="/promocion"
+                className={`flex items-center gap-3 p-3 rounded-md transition-transform duration-200 ${isActive('/promocion')}`}
+                onClick={handleSaveScroll}
+              >
+                <FaLevelUpAlt />
+                <span className="whitespace-nowrap">Promoción de estudiantes</span>
               </Link>
             </>
           )}
