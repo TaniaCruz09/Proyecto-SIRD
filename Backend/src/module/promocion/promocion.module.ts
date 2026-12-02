@@ -5,6 +5,7 @@ import {
   AnioLectivo,
   AnioLectivoCalendarizacion,
   AnioLectivoCorte,
+  GradesEntity,
   PeriodoLectivo,
 } from '../catalogos';
 import { Grupos } from '../organizacionEscolar/entities/grupos.entity';
@@ -23,6 +24,7 @@ import { PromocionService } from './services/promocion.service';
       PeriodoLectivo,
       AnioLectivoCorte,
       AnioLectivoCalendarizacion,
+      GradesEntity,
     ]),
   ],
   controllers: [PromocionController],

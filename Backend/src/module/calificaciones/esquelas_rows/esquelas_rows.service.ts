@@ -318,8 +318,12 @@ export class EsquelaRowService {
         await this.validateCorteEditableForEsquelaHead(esquelaHeadId, corteId);
         await this.validarSecuenciaCorte(esquelaHeadId, corteId, payload.asignatura?.id);
 
+        // Alta pura: se descarta cualquier `id` que llegue del cliente. `save()`
+        // con una PK existente ejecutaria un UPDATE en lugar de un INSERT y
+        // permitiria sobrescribir la nota de otro estudiante u otra acta.
         const calificacion = this.calificacionRepo.create({
             ...payload,
+            id: undefined,
             notaCualitativa: { id: notaCualitativaId },
         });
         const guardada = await this.calificacionRepo.save(calificacion);
@@ -486,8 +490,9 @@ export class EsquelaRowService {
         );
 
         const calificaciones = await this.calificacionRepo.preload({
-            id,
             ...payload,
+            // `id` va al final a proposito: la PK la manda la ruta, nunca el body.
+            id,
             notaCualitativa: { id: notaCualitativaId },
         });
         if (!calificaciones || calificaciones.deleted_at) {

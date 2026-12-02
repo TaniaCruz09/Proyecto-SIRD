@@ -23,6 +23,8 @@ import { Grupos } from '../organizacionEscolar/entities/grupos.entity';
 import { GrupoAsignaturaDocente } from '../organizacionEscolar/entities/GrupoAsignaturaDocente.entity';
 import { GradesEntity } from '../catalogos';
 import { User } from '../auth/entities';
+import { GrupoAsignaturaConEstudiantes } from '../organizacionEscolar/entities/grupo-asignatura-con-estudiantes.entity';
+import { AccesoEstudianteGuard } from './esquelas_rows/guards/acceso-estudiante.guard';
 
 @Module({
   imports: [
@@ -38,6 +40,7 @@ import { User } from '../auth/entities';
       GrupoAsignaturaDocente,
       GradesEntity,
       User,
+      GrupoAsignaturaConEstudiantes,
     ]),
   ],
   controllers: [
@@ -47,6 +50,7 @@ import { User } from '../auth/entities';
     RendimientoController,
   ],
   providers: [
+    AccesoEstudianteGuard,
     EsquelaRowService,
     EsquelaHeadService,
     EsquelaResumenService,

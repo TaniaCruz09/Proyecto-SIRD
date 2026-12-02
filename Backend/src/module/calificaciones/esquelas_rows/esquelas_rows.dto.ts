@@ -5,11 +5,12 @@ import { NotaCualitativa } from "src/module/catalogos/entities/notaCualitativa.e
 import { StudentEntity } from "src/module/createEstudents/students.entity";
 import { EsquelaHeadEntity } from "../esquela_head/entities/squela_head.entity";
 
+/**
+ * Alta de una nota. No expone `id` a proposito: la PK la asigna la base.
+ * Si el cliente pudiera elegirla, `save()` sobre un `id` existente haria un
+ * UPDATE silencioso y reescribiria la nota de otro estudiante u otra acta.
+ */
 export class CreateEsquelaRowDto {
-    @IsOptional()
-    @IsNumber()
-    readonly id: number;
-
     @IsNotEmpty()
     @IsObject()
     estudiante: StudentEntity;

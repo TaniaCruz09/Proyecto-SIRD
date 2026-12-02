@@ -22,7 +22,12 @@ import { GrupoAsignaturaDocente } from '../../organizacionEscolar/entities/Grupo
 import { GrupoAsignaturaConEstudiantes } from '../../organizacionEscolar/entities/grupo-asignatura-con-estudiantes.entity';
 import { AplicarPromocionDto } from '../dtos/aplicar-promocion.dto';
 import { ClonarEstructuraDto } from '../dtos/clonar-estructura.dto';
-import { elegirGrupoSugerido, etiquetaGrupo } from '../promocion.helpers';
+import {
+  elegirGrupoSugerido,
+  etiquetaGrupo,
+  indexarGradosPorOrden,
+  resolverGradoSiguiente,
+} from '../promocion.helpers';
 import {
   AnioLectivoResumen,
   DetallePromocion,
@@ -66,6 +71,8 @@ export class PromocionService {
 
     @InjectRepository(AnioLectivoCalendarizacion)
     private readonly calendarizacionRepo: Repository<AnioLectivoCalendarizacion>,
+    @InjectRepository(GradesEntity)
+    private readonly gradoRepo: Repository<GradesEntity>,
 
     private readonly dataSource: DataSource,
   ) {}
@@ -383,6 +390,14 @@ export class PromocionService {
         );
       }
 
+      // Secuencia académica global (catalogos.grades): cada grupo avanza al grado
+      // inmediatamente superior del catálogo; nunca se clona con el mismo grado.
+      // El catálogo de grados es único para todo el sistema, no por año lectivo.
+      const gradosSecuencia = await this.gradoRepo.find({
+        order: { orden: 'ASC' },
+      });
+      const gradosPorOrden = indexarGradosPorOrden(gradosSecuencia);
+
       const clavesCreadas = new Set<string>();
 
       const crearGrupo = async (
@@ -462,8 +477,22 @@ export class PromocionService {
           continue;
         }
 
-        // 1) Copia exacta del grupo del año anterior.
-        await crearGrupo(grupo, grupo.grado, organizacion);
+        const gradoSiguiente = resolverGradoSiguiente(
+          grupo.grado,
+          gradosPorOrden,
+        );
+
+        if (!gradoSiguiente.grado) {
+          gruposOmitidos.push({
+            label,
+            motivo:
+              gradoSiguiente.motivo ??
+              'No se pudo determinar el grado siguiente del grupo',
+          });
+          continue;
+        }
+
+        await crearGrupo(grupo, gradoSiguiente.grado, organizacion);
       }
 
       return anio.id;

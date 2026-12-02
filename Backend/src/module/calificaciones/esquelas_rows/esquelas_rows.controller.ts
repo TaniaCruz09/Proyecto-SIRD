@@ -4,6 +4,7 @@ import { EsquelaRowService } from './esquelas_rows.service';
 import { CreateEsquelaRowDto } from './esquelas_rows.dto';
 import { UpdateCalificacioneDto } from './update_esquelas_rows.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt.guard';
+import { AccesoEstudianteGuard } from './guards/acceso-estudiante.guard';
 
 @ApiTags('esquela_row')
 @ApiBearerAuth()
@@ -43,6 +44,7 @@ export class EsquelaRowController {
     }
 
     @Get('estudiante/:estudianteId/historial')
+    @UseGuards(AccesoEstudianteGuard)
     async findHistorialByEstudiante(
         @Param('estudianteId', ParseIntPipe) estudianteId: number
     ) {
@@ -55,6 +57,7 @@ export class EsquelaRowController {
     }
 
     @Get('estudiante/:estudianteId/anio/:anioLectivo')
+    @UseGuards(AccesoEstudianteGuard)
     async findByEstudianteAndYear(
         @Param('estudianteId', ParseIntPipe) estudianteId: number,
         @Param('anioLectivo', ParseIntPipe) anioLectivo: number

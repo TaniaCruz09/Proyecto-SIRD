@@ -1,5 +1,10 @@
 import { GrupoResumen } from './interfaces/promocion.interfaces';
-import { elegirGrupoSugerido, etiquetaGrupo } from './promocion.helpers';
+import {
+  elegirGrupoSugerido,
+  etiquetaGrupo,
+  indexarGradosPorOrden,
+  resolverGradoSiguiente,
+} from './promocion.helpers';
 
 const grupo = (id: number, seccionId: number | null, seccion: string): GrupoResumen => ({
   id,
@@ -49,6 +54,61 @@ describe('promocion helpers', () => {
       expect(etiquetaGrupo('Octavo', 'A', ' matutino', 'Modalidad regular ')).toBe(
         'Octavo A · matutino · Modalidad regular',
       );
+    });
+  });
+
+  describe('resolverGradoSiguiente', () => {
+    const grado = (grades: string, orden: number | null) => ({ grades, orden });
+
+    const secuencia = [
+      grado('Séptimo', 1),
+      grado('Octavo', 2),
+      grado('Noveno', 3),
+      grado('Décimo', 4),
+    ];
+
+    const porOrden = indexarGradosPorOrden(secuencia);
+
+    it('devuelve el grado inmediatamente superior, no el mismo', () => {
+      const resultado = resolverGradoSiguiente(grado('Séptimo', 1), porOrden);
+
+      expect(resultado.grado?.grades).toBe('Octavo');
+      expect(resultado.motivo).toBeUndefined();
+    });
+
+    it('recorre toda la secuencia sin saltos', () => {
+      expect(resolverGradoSiguiente(grado('Octavo', 2), porOrden).grado?.grades).toBe(
+        'Noveno',
+      );
+      expect(resolverGradoSiguiente(grado('Noveno', 3), porOrden).grado?.grades).toBe(
+        'Décimo',
+      );
+    });
+
+    it('no resuelve grado para el último de la secuencia y explica el motivo', () => {
+      const resultado = resolverGradoSiguiente(grado('Décimo', 4), porOrden);
+
+      expect(resultado.grado).toBeNull();
+      expect(resultado.motivo).toContain('último de la secuencia');
+    });
+
+    it('rechaza grados sin orden configurado en lugar de inventar uno', () => {
+      const resultado = resolverGradoSiguiente(grado('Once', null), porOrden);
+
+      expect(resultado.grado).toBeNull();
+      expect(resultado.motivo).toContain('no tiene posición (orden)');
+    });
+
+    it('ignora los grados sin orden al indexar y conserva el primero repetido', () => {
+      const indice = indexarGradosPorOrden([
+        grado('Sin orden', null),
+        grado('Octavo', 2),
+        grado('Octavo duplicado', 2),
+      ]);
+
+      expect(indice.size).toBe(1);
+      expect(indice.get(2)?.grades).toBe('Octavo');
+      expect(indice.has(1)).toBe(false);
     });
   });
 });
