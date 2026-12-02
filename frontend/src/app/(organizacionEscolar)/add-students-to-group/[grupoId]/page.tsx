@@ -37,7 +37,7 @@ export default function AsignarEstudiantesAGrupo() {
             const response = await getGruposById(Number(grupoId))
             setGrupos(response)
         } catch (error) {
-            console.error(error)
+            /* error ignorado: no se registra en consola */
         }
     }
 
@@ -92,7 +92,6 @@ export default function AsignarEstudiantesAGrupo() {
                 description: `${estudiante.name} ${estudiante.lastName}`,
             });
         } catch (error) {
-            console.error(error);
             toast({
                 title: 'No se pudo actualizar el estado',
                 description: error instanceof Error ? error.message : 'Error desconocido',

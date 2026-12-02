@@ -24,7 +24,7 @@ export function AcademicYearsDashboard() {
             const response = await getAniosLectivos();
             setAniosLectivos(response);
         } catch (error: unknown) {
-            console.error(error);
+            /* error ignorado: no se registra en consola */
         }
     };
 

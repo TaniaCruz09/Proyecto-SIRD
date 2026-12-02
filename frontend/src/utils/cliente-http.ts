@@ -1,5 +1,17 @@
 import getHeadersGlobal from "./header-global";
 
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfterSeconds?: number,
+    readonly rateLimitRemaining?: number,
+  ) {
+    super(message);
+    this.name = "HttpError";
+  }
+}
+
 export const feching = async (
   endPoint: string,
   cache: RequestCache = "no-cache",
@@ -27,25 +39,48 @@ export const feching = async (
     const responseData = isJSON ? await res.json() : await res.text();
 
     if (!res.ok) {
-      throw {
-        response: {
-          status: res.status,
-          data: responseData,
-        },
-      }
+      const responseMessage =
+        typeof responseData === "object" && responseData !== null
+          ? (responseData as { message?: unknown }).message
+          : undefined;
+      const message = Array.isArray(responseMessage)
+        ? responseMessage.join(". ")
+        : typeof responseMessage === "string"
+          ? responseMessage
+          : typeof responseData === "string" && responseData
+            ? responseData
+            : `Error HTTP ${res.status}`;
+      const retryAfter = Number(res.headers.get("Retry-After"));
+      const remainingHeader = res.headers.get("X-RateLimit-Remaining");
+      const rateLimitRemaining =
+        remainingHeader !== null ? Number(remainingHeader) : undefined;
 
+      throw new HttpError(
+        message,
+        res.status,
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? retryAfter
+          : undefined,
+        rateLimitRemaining !== undefined &&
+          Number.isInteger(rateLimitRemaining) &&
+          rateLimitRemaining >= 0
+          ? rateLimitRemaining
+          : undefined,
+      );
     }
 
     return responseData;
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof HttpError) {
+      throw error;
+    }
+
     // En lugar de imprimir todo el objeto, mostramos solo lo esencial
     const message =
-      error?.response?.data?.message ||
-      error?.message ||
+      (error instanceof Error && error.message) ||
       "Ocurrió un error al procesar la solicitud.";
 
     // ⚠️ Quitamos el console.error con JSON.stringify que muestra todo el objeto
-    console.warn("⚠️ Error HTTP:", message);
 
     // Lanzamos un Error limpio con solo el mensaje
     throw new Error(message);

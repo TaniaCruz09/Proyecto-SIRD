@@ -30,7 +30,6 @@ export default function DeleteProfesionModal({ idEliminar, fetchProfesiones }: D
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la profesion", error);
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar la profesión.",

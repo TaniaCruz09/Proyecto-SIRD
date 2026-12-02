@@ -14,6 +14,9 @@ export default function TipoPeriodizacionRow({
   fetchTiposPeriodizacion,
   tipoPeriodizacion,
 }: TipoPeriodizacionRowProps) {
+  const aniosEnUso = tipoPeriodizacion.anios_en_uso ?? 0;
+  const periodosEnUso = tipoPeriodizacion.periodos_en_uso ?? 0;
+
   return (
     <tr className="hover:bg-gray-100 cursor-pointer">
       <td className="p-3 border-b border-gray-200">{tipoPeriodizacion.id}</td>
@@ -34,6 +37,9 @@ export default function TipoPeriodizacionRow({
       <td className="p-3 px-2 py-2 border-b border-gray-200 text-center">
         <DeleteTipoPeriodizacionModal
           idEliminar={tipoPeriodizacion.id}
+          nombre={tipoPeriodizacion.nombre}
+          aniosEnUso={aniosEnUso}
+          periodosEnUso={periodosEnUso}
           fetchTiposPeriodizacion={fetchTiposPeriodizacion}
         />
       </td>

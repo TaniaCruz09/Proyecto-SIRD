@@ -46,7 +46,7 @@ export default function ModalidadForm({
       onSuccess();
 
     }catch (error) {
-      console.error("Error al guardar o actualizar modalidad:", error);
+      /* error ignorado: no se registra en consola */
     }
   }
 

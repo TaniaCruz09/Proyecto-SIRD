@@ -30,7 +30,6 @@ export default function DeleteCorteEvaluativoModal({ idEliminar, fetchCortesEval
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar el Corte Evaluativo", error)
       toast({
         title: "No se pudo eliminar",
         description: error instanceof Error ? error.message : "Ocurrió un error inesperado.",

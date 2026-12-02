@@ -197,7 +197,6 @@ function NavbarAdmin() {
       await new Promise(r => setTimeout(r, 100))
       router.replace(nuevoRol === 'Admin' ? '/admin/home' : '/docente/home')
     } catch (error) {
-      console.error('Error cambiando rol:', error)
       setCambiandoRol(false)
       setRolDestino(null)
     }

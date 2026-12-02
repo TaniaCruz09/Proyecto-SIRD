@@ -23,8 +23,6 @@ export default function Page() {
     } catch (error: any) {
       if (error.message === "Unauthorized") {
         router.push("/auth/login");
-      } else {
-        console.error(error);
       }
     }
   };

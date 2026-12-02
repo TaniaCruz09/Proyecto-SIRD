@@ -27,7 +27,6 @@ export default function EditAñoLectivoModal({ añoLectivo, fetchAñoLectivo }: 
             setAnioLectivoToEdit(fullAnioLectivo || añoLectivo);
             setShowModal(true);
         } catch (error) {
-            console.error("No se pudo cargar el detalle del año lectivo para edición", error);
             setAnioLectivoToEdit(añoLectivo);
             setShowModal(true);
         } finally {

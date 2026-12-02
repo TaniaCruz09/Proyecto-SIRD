@@ -125,7 +125,7 @@ export default function RegistroEstudiantes() {
             });
             setStudent(orderedStudents)
         } catch (error: unknown) {
-            console.error(error);
+            /* error ignorado: no se registra en consola */
         }
     }
 

@@ -30,7 +30,6 @@ export default function DeleteModalidadModal({ idEliminar, fetchModalidades }: D
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la modalidad", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar la modalidad.",

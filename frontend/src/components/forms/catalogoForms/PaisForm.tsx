@@ -47,8 +47,6 @@ export default function PaisForm({
       onSuccess();
 
     } catch (error) {
-      console.log(pais)
-      console.error("Error al guardar o actualizar Pais:", error);
       toast({
         title: "Error al guardar",
         description: "No se pudo guardar el pais.",

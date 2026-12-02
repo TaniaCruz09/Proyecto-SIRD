@@ -72,7 +72,7 @@ export default function AddClasesOrganizacionEscolarPage() {
       const response = await getGruposById(Number(grupoId))
       setGrupos(response)
     } catch (error) {
-      console.error(error)
+      /* error ignorado: no se registra en consola */
     }
   }
 
@@ -122,7 +122,7 @@ export default function AddClasesOrganizacionEscolarPage() {
         setMateriasDisponibles(await getAsignaturas());
         setDocentesDisponibles(await getDocentes());
       } catch (error) {
-        console.error(error);
+        /* error ignorado: no se registra en consola */
       }
     }
     fetchData();
@@ -137,10 +137,9 @@ export default function AddClasesOrganizacionEscolarPage() {
         try {
           setLoading(true);
           const res = await eliminarUnaAsignaturaAsignatura(Number(grupoId), asignaturaId);
-          console.log(res?.message || "Asignatura eliminada correctamente ✅");
           await refreshGroupData();
         } catch (error: any) {
-          console.log(error.message || "Error al eliminar asignatura ❌");
+          /* error ignorado: no se registra en consola */
         } finally {
           setLoading(false);
           setConfirmDialog({ ...confirmDialog, open: false }); // cerrar modal
@@ -158,10 +157,9 @@ export default function AddClasesOrganizacionEscolarPage() {
         try {
           setLoading(true);
           const res = await eliminarGrupoConTodasSusAsignatura(Number(grupoId));
-          console.log(res?.message || "Todas las asignaturas eliminadas ✅");
           await refreshGroupData();
         } catch (error: any) {
-          console.log(error.message || "Error al eliminar todas las asignaturas ❌");
+          /* error ignorado: no se registra en consola */
         } finally {
           setLoading(false);
           setConfirmDialog({ ...confirmDialog, open: false });
@@ -193,7 +191,7 @@ export default function AddClasesOrganizacionEscolarPage() {
       setSelectedAsignatura(0);
       setSelectedDocente(0);
     } catch (error) {
-      console.error(error);
+      /* error ignorado: no se registra en consola */
     }
   };
 

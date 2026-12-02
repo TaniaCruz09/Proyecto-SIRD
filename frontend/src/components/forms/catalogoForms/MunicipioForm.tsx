@@ -28,7 +28,7 @@ export default function MunicipioForm({
       const data = await getDepartamentos();
       setDepartamentos(data);
     } catch (error) {
-      console.error("Error al cargar departamentos:", error);
+      /* error ignorado: no se registra en consola */
     }
   };
 
@@ -76,7 +76,6 @@ export default function MunicipioForm({
       }
       onSuccess();
     } catch (error) {
-      console.error("Error al guardar o actualizar municipio:", error);
       toast({
         title: "Error al guardar",
         description: "No se pudo guardar el municipio.",

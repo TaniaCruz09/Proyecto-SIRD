@@ -27,7 +27,6 @@ export default function DeleteOrganizacionEscolarModal({ idEliminar, fetchOrgani
             await fetchOrganizacionEscolar();
         } catch (error) {
             toast({ title: "Error", description: "No se pudo eliminar la organización escolar.", variant: "destructive" })
-            console.error("Error al eliminar la organizacion laboral", error);
         } finally {
             setShowConfirm(false);
             setOrganizacionEscolarToDelete(null);

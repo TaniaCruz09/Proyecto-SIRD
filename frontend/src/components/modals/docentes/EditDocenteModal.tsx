@@ -25,7 +25,6 @@ export default function EditDocenteModal({ docente, fetchDocentes }: EditDocente
         const detalle = await getDocenteById(docente.id);
         setDocenteDetalle(detalle);
       } catch (error) {
-        console.error('Error al obtener detalle de docente:', error);
         setDocenteDetalle(docente);
       }
     };

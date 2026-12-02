@@ -30,7 +30,6 @@ export default function DeleteDepartamentoModal({ idEliminar, fetchDepartamento 
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar el departamento", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el departamento.",

@@ -10,7 +10,6 @@ interface TurnoRowProp{
 }
 
 export default function TurnoRow({fetchTurno, turno}:TurnoRowProp) {
-  console.log("Turnos recibid0s:", turno);
   return (
     <tr className="hover:bg-gray-100 cursor-pointer">
         <td className="p-3 border-b border-gray-200">{turno.id}</td>

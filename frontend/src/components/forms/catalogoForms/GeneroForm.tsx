@@ -47,7 +47,6 @@ export default function SexoForm({
       onSuccess();
 
     }catch (error) {
-      console.error("Error al guardar o actualizar sexo:", error);
       toast({
         title: "Error al guardar",
         description: "No se pudo guardar el genero.",

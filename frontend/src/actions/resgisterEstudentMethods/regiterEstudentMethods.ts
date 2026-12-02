@@ -8,7 +8,6 @@ export async function getRegisterEstudent() {
         throw new Error(response?.error || 'error al obtener los estudiantes')
 
     }
-    console.log(response.data, 'esto devuelve el get')
     return response.data
 }
 
@@ -31,7 +30,6 @@ export async function getFiltarStudent(params?: string, anioId?: number | string
 export async function getEstudentById(id: number) {
     const endPoint = `/student/${id}`
     const response = await feching(endPoint, 'no-cache', 'GET')
-    console.log(response.data, '📞 Estudiante obtenido por ID');
     if (!response.data || response.error) {
         throw new Error(response?.error)
     }

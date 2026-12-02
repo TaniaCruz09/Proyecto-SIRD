@@ -28,6 +28,9 @@ export default function GradoTable({
             <tr>
               <th className="p-3 border-b border-gray-300">Id</th>
               <th className="p-3 border-b border-gray-300">Grados</th>
+              <th className="p-3 border-b border-gray-300 text-center">
+                Secuencia
+              </th>
               <th className="p-1 border-b border-gray-300 text-center">
                 Editar
               </th>
@@ -47,7 +50,7 @@ export default function GradoTable({
               ))
             ) : (
               <tr>
-                <td colSpan={4} className="text-center text-gray-500 py-10">
+                <td colSpan={5} className="text-center text-gray-500 py-10">
                   No hay Grados registrados.
                 </td>
               </tr>

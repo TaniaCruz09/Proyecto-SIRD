@@ -30,7 +30,6 @@ export default function DeleteTurnoModal({ idEliminar, fetchTurno }: DeleteTurno
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la turno", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el turno.",

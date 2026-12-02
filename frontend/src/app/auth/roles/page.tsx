@@ -26,7 +26,7 @@ export default function Roles() {
       const res = await getRoles();
       setRoles(res || []);
     } catch (error) {
-      console.error("Error al obtener roles", error);
+      /* error ignorado: no se registra en consola */
     }
   }
 
@@ -61,7 +61,6 @@ export default function Roles() {
         variant: "success",
       })
     } catch (error) {
-      console.error("Error al eliminar usuario", error);
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el rol.",

@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { Calendar, Users, BookOpen, CheckCircle2, XCircle, FileEdit, Eye, GraduationCap, Search, ChevronLeft, ChevronRight, BarChart3 } from "lucide-react"
+import { Calendar, Users, BookOpen, CheckCircle2, XCircle, FileEdit, Eye, GraduationCap, Search, ChevronLeft, ChevronRight } from "lucide-react"
 import Calificaciones from "@/app/(calificaciones)/agregar-calificaciones/page"
 import { useAuth } from "@/hooks/useAuth"
 import { getGradosByDocenteId } from "@/actions/docentesMethods/docentesMethods"
@@ -147,7 +147,9 @@ export default function GruposAsignados() {
                                     esquelaId: esquela.id
                                 })
                             }
-                        } catch { }
+                        } catch {
+                            /* error ignorado: no se registra en consola */
+                        }
                     }
 
                     organizacion.grupos = gruposConEsquela
@@ -157,8 +159,8 @@ export default function GruposAsignados() {
                 aniosFiltrados.sort((a, b) => b.anio_lectivo - a.anio_lectivo)
                 setAniosEscolares(aniosFiltrados)
                 setDefaultValue(aniosFiltrados.find(a => a.isActive)?.id || aniosFiltrados[0]?.id)
-            } catch (error) {
-                console.error("Error cargando docente:", error)
+            } catch {
+                /* error ignorado: no se registra en consola */
             }
         }
 
@@ -247,20 +249,22 @@ export default function GruposAsignados() {
             >
                 ← Regresar
             </button>
-            {/* Header */}
-            <div className="mb-8">
-                <div className="flex items-center gap-3 mb-2">
-                    <div className="p-2 bg-primary/10 rounded-lg">
-                        <GraduationCap className="h-8 w-8 text-primary" />
+            {/* Encabezado */}
+            <header className="mb-8">
+                <div className="flex items-start gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                        <GraduationCap className="h-6 w-6 text-primary" />
                     </div>
-                    <div>
-                        <h1 className="text-4xl font-bold text-foreground">Calificaciones</h1>
-                        <p className="text-muted-foreground text-lg">
-                            Selecciona el grupo Académico al cual le asignarás las calificaciones
+                    <div className="min-w-0">
+                        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                            Calificaciones
+                        </h1>
+                        <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground text-pretty">
+                            Selecciona el grupo académico que quieres calificar.
                         </p>
                     </div>
                 </div>
-            </div>
+            </header>
 
             {/* Buscador */}
             <div className="mb-6">
@@ -369,7 +373,7 @@ export default function GruposAsignados() {
                                                             {grupo.modalidad}
                                                         </span>
                                                     </div>
-                                                    <div className="p-2.5 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl ml-3 flex-shrink-0">
+                                                    <div className="p-2.5 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl flex-shrink-0 ml-3">
                                                         <Users className="w-5 h-5 text-blue-600" />
                                                     </div>
                                                 </div>
@@ -402,14 +406,6 @@ export default function GruposAsignados() {
                                                         Ver Calificaciones
                                                     </Button>
                                                 )}
-                                                <Button
-                                                    variant="outline"
-                                                    className="mt-2 w-full h-11 text-sm font-medium border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 hover:border-emerald-300 rounded-xl transition-all"
-                                                    onClick={() => router.push(`/docente/reportes-rendimiento/${grupo.id}`)}
-                                                >
-                                                    <BarChart3 className="w-4 h-4 mr-2" />
-                                                    Reportes de rendimiento
-                                                </Button>
                                             </CardContent>
                                         </Card>
                                     ))}

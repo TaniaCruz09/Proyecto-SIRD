@@ -86,7 +86,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 } else if (hasRole([activeRole], ROL_DOCENTE)) {
                     setDocente(null)
                     localStorage.removeItem('docente')
-                    console.warn('Usuario con rol Docente sin relacion docente en /users/:id')
                 } else {
                     setDocente(null)
                     localStorage.removeItem('docente')
@@ -109,7 +108,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                     pathname.startsWith('/auth/') ||
                     pathname.startsWith('/recuperarContrasena')
                 if (!publicRoute) {
-                    console.error('Error inicializando auth:', err)
                     router.replace('/auth/login')
                 }
             } finally {
@@ -177,7 +175,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 }
             }
         } catch (err) {
-            console.error('Error en login:', err)
             throw err
         } finally {
             setLoading(false)
@@ -229,7 +226,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         try {
             await logoutUser()
         } catch (err) {
-            console.error('Error en logout:', err)
+            /* error ignorado: no se registra en consola */
         } finally {
             if (reason === "idle") {
                 toast({

@@ -29,6 +29,7 @@ export default function ProfesionTable({
             <tr>
               <th className="p-3 border-b border-gray-300">Id</th>
               <th className="p-3 border-b border-gray-300">Profesiones</th>
+              <th className="p-3 border-b border-gray-300">Nivel académico</th>
               <th className="p-1 border-b border-gray-300 text-center">
                 Editar
               </th>
@@ -48,7 +49,7 @@ export default function ProfesionTable({
               ))
             ) : (
               <tr>
-                <td colSpan={4} className="text-center text-gray-500 py-10">
+                <td colSpan={5} className="text-center text-gray-500 py-10">
                   No hay Profesiones registradas.
                 </td>
               </tr>

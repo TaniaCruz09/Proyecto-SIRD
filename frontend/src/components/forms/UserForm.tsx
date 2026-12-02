@@ -72,7 +72,7 @@ const UserForm = ({ defaultValues, onSuccess }: UserFormProps) => {
         const rolesData = await getRoles();
         setRoles(rolesData);
       } catch (error) {
-        console.error("Error al cargar los roles:", error);
+        /* error ignorado: no se registra en consola */
       }
     };
     fetchRoles();
@@ -82,7 +82,7 @@ const UserForm = ({ defaultValues, onSuccess }: UserFormProps) => {
         const docentesData = await getDocentes();
         setDocentes(docentesData);
       } catch (error) {
-        console.error("Error al cargar los docentes:", error);
+        /* error ignorado: no se registra en consola */
       }
     };
     fetchRoles();
@@ -181,7 +181,7 @@ const UserForm = ({ defaultValues, onSuccess }: UserFormProps) => {
 
       onSuccess();
     } catch (err) {
-      console.error("Error al guardar/actualizar el usuario:", err);
+      /* error ignorado: no se registra en consola */
     } finally {
       setIsSubmitting(false);
     }

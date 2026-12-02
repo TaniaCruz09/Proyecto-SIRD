@@ -34,7 +34,7 @@ export default function NivelAcademicoForm({
       onSuccess();
 
     } catch (error) {
-      console.error("Error al guardar o actualizar Nivel Academico:", error);
+      /* error ignorado: no se registra en consola */
     }
   }
 

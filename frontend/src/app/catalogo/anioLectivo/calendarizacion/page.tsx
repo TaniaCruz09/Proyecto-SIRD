@@ -71,7 +71,6 @@ export default function CalendarizacionAnioLectivoPage() {
         setAnioLectivo(anioData ?? null);
         setItems((calendarizacionData ?? []).map(emptyItem));
       } catch (error) {
-        console.error('Error al cargar calendarizacion:', error);
         toast({
           title: 'No se pudo cargar la calendarización',
           description: 'Revisa el año lectivo y la modalidad seleccionados e inténtalo de nuevo.',
@@ -169,7 +168,6 @@ export default function CalendarizacionAnioLectivoPage() {
         variant: 'success',
       });
     } catch (error) {
-      console.error('Error al guardar calendarizacion:', error);
       toast({
         title: 'No se pudo guardar',
         description: error instanceof Error ? error.message : 'Ocurrió un problema al actualizar la calendarización.',

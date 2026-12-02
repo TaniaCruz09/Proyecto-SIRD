@@ -4,7 +4,7 @@ import { AvisoSoloLectura } from "@/components/common/AvisoSoloLectura"
 import { anioEstaActivo } from "@/utils/anio-lectivo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ArrowLeft, BookOpen, ChevronRight, GraduationCap, Lock, Trash2, UserCheck, Users } from "lucide-react"
+import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Clock, GraduationCap, Lock, Trash2, UserCheck, Users } from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import type {
@@ -28,10 +28,9 @@ export default function OrganizationGroups() {
     const fetchOrganizacionEscolarById = async () => {
         try {
             const response = await getOrganizacionEscolarById(Number(organizacionId))
-            console.log("esta es la organizcion", response)
             setOrganizacionEscolar(response)
         } catch (error: unknown) {
-            console.error(error);
+            /* error ignorado: no se registra en consola */
         }
     }
 
@@ -69,23 +68,60 @@ export default function OrganizationGroups() {
     const anio = organizacionEscolar?.anio_lectivo
     const editable = anioEstaActivo(anio?.isActive)
 
+    const capitalizar = (valor?: string | null) => {
+        if (!valor) return "N/A"
+        return valor.charAt(0).toUpperCase() + valor.slice(1).toLowerCase()
+    }
+
     return (
         <div className="max-w-6xl mx-auto space-y-6 mt-8">
             {/* Header */}
-            <div className="text-left">
-                <Link href={`/admin/home`}>
-                    <Button variant="outline" size="sm" className="bg-white mb-4">
+            <div className="space-y-4 text-left">
+                <Link href={`/admin/home`} className="inline-flex">
+                    <Button variant="outline" size="sm" className="bg-white">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Volver
                     </Button>
                 </Link>
-                <h1 className="text-2xl font-bold flex items-center gap-2">
-                    <Users className="h-6 w-6 text-emerald-600" />
-                    Grupos - {organizacionEscolar?.turno?.modalidad?.modalidad ?? "N/A"}
-                </h1>
-                <p className="text-slate-600 font-bold">
-                    Turno: {organizacionEscolar?.turno?.turno ?? "N/A"} • Año Lectivo {organizacionEscolar?.anio_lectivo?.anio_lectivo ?? "N/A"}
-                </p>
+
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                                <Users className="h-5 w-5" />
+                            </span>
+                            <div className="min-w-0">
+                                <h1 className="text-xl font-bold leading-tight text-slate-900 sm:text-2xl">
+                                    Grupos
+                                </h1>
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Modalidad {capitalizar(organizacionEscolar?.turno?.modalidad?.modalidad)}
+                                </p>
+                            </div>
+                        </div>
+
+                        <dl className="grid shrink-0 grid-cols-2 gap-x-8 gap-y-3 border-t border-slate-100 pt-4 sm:border-t-0 sm:border-l sm:pl-8 sm:pt-0">
+                            <div>
+                                <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                                    <Clock className="h-3.5 w-3.5" />
+                                    Turno
+                                </dt>
+                                <dd className="mt-0.5 text-sm font-semibold text-slate-800">
+                                    {capitalizar(organizacionEscolar?.turno?.turno)}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                                    <CalendarDays className="h-3.5 w-3.5" />
+                                    Año lectivo
+                                </dt>
+                                <dd className="mt-0.5 text-sm font-semibold text-slate-800">
+                                    {anio?.anio_lectivo ?? "N/A"}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
             </div>
 
             {!editable && <AvisoSoloLectura anio={anio?.anio_lectivo} className="text-left" />}

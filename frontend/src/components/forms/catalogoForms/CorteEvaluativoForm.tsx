@@ -52,7 +52,6 @@ export default function CorteEvaluativoForm({
       }
       onSuccess();
     } catch (error) {
-      console.error("Error al guardar o actualizar corteEvaluativo:", error);
       toast({
         title: "Error al guardar",
         description: "Ocurrió un error al guardar el corte. Intente nuevamente.",

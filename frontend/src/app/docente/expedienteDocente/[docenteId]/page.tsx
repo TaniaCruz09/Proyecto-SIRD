@@ -53,7 +53,7 @@ export default function DocenteExpedientePage() {
 
       setDocenteData(docente)
     } catch (error) {
-      console.error("Error cargando docente", error)
+      /* error ignorado: no se registra en consola */
     } finally {
       setLoading(false)
     }

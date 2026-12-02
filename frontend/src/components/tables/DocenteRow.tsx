@@ -20,7 +20,6 @@ export default function DocenteRow({ fetchDocentes, docente }: DocenteRowProps) 
     return `${process.env.NEXT_PUBLIC_API_UPLOADS}${path}`;
   };
 
-  console.log("Imagen:", getImageUrl(docente.foto_docente));
 
   return (
     <tr className="hover:bg-gray-100 cursor-pointer">

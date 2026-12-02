@@ -19,7 +19,6 @@ export default function DeleteEstudianteDeGrupoModal({ grupoId, estudianteId, fe
     setShowConfirm(true)
   }
 
-  console.log(estudianteAEliminar)
 
   const confirmDelete = async () => {
     if (!estudianteAEliminar) return;
@@ -27,7 +26,7 @@ export default function DeleteEstudianteDeGrupoModal({ grupoId, estudianteId, fe
       await eliminarEstudianteAsignado(estudianteAEliminar.grupoId, estudianteAEliminar.estudianteId);
       await fetchGrupoConEstudiantes(); // refresca la lista
     } catch (error) {
-      console.error("Error al eliminar usuario", error);
+      /* error ignorado: no se registra en consola */
     } finally {
       setShowConfirm(false);
       setEstudianteAEliminar(null);

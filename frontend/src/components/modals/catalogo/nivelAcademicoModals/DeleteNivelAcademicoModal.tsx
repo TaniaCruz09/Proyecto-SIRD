@@ -23,7 +23,7 @@ export default function DeleteNivelAcademicoModal({ idEliminar, fetchNivelesAcad
       await deleteNivelAcademico(nivelAcademicoToDelete);
       await fetchNivelesAcademicos();
     } catch (error) {
-      console.error("error al eliminar el Nivel Academico", error)
+      /* error ignorado: no se registra en consola */
     } finally {
       setShowConfirm(false);
       setNivelAcademicoToDelete(null)

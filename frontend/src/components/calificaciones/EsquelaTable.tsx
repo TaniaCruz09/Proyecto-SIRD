@@ -55,7 +55,6 @@ export function EsquelaTable({ esquelaHeadId, corteFilter = "all" }: EsquelaTabl
                     setCentro(centros[0])
                 }
             } catch (error) {
-                console.error("Error cargando datos de la esquela:", error)
                 setError("No se pudieron cargar las calificaciones de la esquela.")
             }
         }

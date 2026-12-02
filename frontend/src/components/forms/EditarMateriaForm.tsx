@@ -52,7 +52,6 @@ export default function EditarMateriaForm({
     onSave(updated);
     onClose();
   } catch (error) {
-    console.error(error);
     alert("Error al actualizar la materia ❌");
   }
 };

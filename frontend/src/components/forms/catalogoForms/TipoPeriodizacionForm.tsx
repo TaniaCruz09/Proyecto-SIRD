@@ -38,7 +38,9 @@ export default function TipoPeriodizacionForm({ defaultValues, onSuccess }: Tipo
       const payload = {
         nombre: nombre.trim(),
         cantidad_periodos: Number.parseInt(cantidadPeriodos, 10) || 1,
-        prefijo_abreviatura: prefijoAbreviatura.trim() || undefined,
+        // Se envia siempre (aunque este vacio) para que el backend distinga
+        // "vaciar el prefijo" de "no enviar el campo".
+        prefijo_abreviatura: prefijoAbreviatura.trim(),
         isActive,
       };
 
@@ -60,10 +62,12 @@ export default function TipoPeriodizacionForm({ defaultValues, onSuccess }: Tipo
 
       onSuccess();
     } catch (error) {
-      console.error("Error al guardar tipo de periodo:", error);
       toast({
         title: "Error al guardar",
-        description: "No se pudo guardar el tipo de periodo.",
+        description:
+          error instanceof Error && error.message
+            ? error.message
+            : "No se pudo guardar el tipo de periodo.",
         variant: "destructive",
       });
     }

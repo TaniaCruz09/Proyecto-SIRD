@@ -90,7 +90,7 @@ export default function DocenteForm({
         setMunicipios(municipiosData);
         setNivelesAcademicos(nivelesData);
       } catch (error) {
-        console.error("Error al cargar los datos:", error);
+        /* error ignorado: no se registra en consola */
       }
     };
     fetchData();
@@ -252,7 +252,6 @@ export default function DocenteForm({
       setInputValidity(input ?? null, "");
       return true;
     } catch (error) {
-      console.error("Error verificando cedula:", error);
       return true;
     }
   };
@@ -292,7 +291,6 @@ export default function DocenteForm({
         !selectedNivelAcademico ||
         !selectedProfesion
       ) {
-        console.error("Faltan campos obligatorios");
         alert("Por favor complete todos los campos requeridos");
         return;
       }
@@ -350,7 +348,6 @@ export default function DocenteForm({
         );
       }
 
-      console.log("Docente guardado:", savedDocente);
 
       if (isEdit && defaultValues?.id) {
         toast({
@@ -362,7 +359,6 @@ export default function DocenteForm({
 
       onSuccess();
     } catch (error: any) {
-      console.error("Error al guardar docente:", error);
       const mensaje =
         error?.response?.data?.message?.[0] ||
         error?.response?.data?.message ||

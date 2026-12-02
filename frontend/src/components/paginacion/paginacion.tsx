@@ -1,12 +1,15 @@
 "use client";
 
 import React from "react";
+import { cn } from "@/lib/utils";
 
 interface PaginationProps {
   currentPage: number;
   totalItems: number;
   itemsPerPage: number;
   onPageChange: (page: number) => void;
+  /** Permite ajustar el espaciado cuando el control se incrusta en una tarjeta. */
+  className?: string;
 }
 
 export default function Pagination({
@@ -14,10 +17,16 @@ export default function Pagination({
   totalItems,
   itemsPerPage,
   onPageChange,
+  className,
 }: PaginationProps) {
   const totalPages = Math.ceil(totalItems / itemsPerPage);
   return (
-    <div className="flex justify-between items-center px-6 py-4 text-sm text-gray-600">
+    <div
+      className={cn(
+        "flex justify-between items-center px-6 py-4 text-sm text-gray-600",
+        className
+      )}
+    >
       <p>
         Página {currentPage} de {totalPages}
       </p>

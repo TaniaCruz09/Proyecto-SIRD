@@ -47,7 +47,7 @@ export default function RegisterEstudentForm({ defeaultValues: defaultValues, on
         setPaises(paisesData);
         setMunicipios(municipiosData);
       } catch (error) {
-        console.error("Error fetching data:", error);
+        /* error ignorado: no se registra en consola */
       }
     };
     fetchData();
@@ -194,7 +194,6 @@ export default function RegisterEstudentForm({ defeaultValues: defaultValues, on
       setInputValidity(input ?? null, "");
       return true;
     } catch (error) {
-      console.error("Error verificando cedula:", error);
       return true;
     }
   };
@@ -217,7 +216,6 @@ export default function RegisterEstudentForm({ defeaultValues: defaultValues, on
       setInputValidity(input ?? null, "");
       return true;
     } catch (error) {
-      console.error('Error verificando código:', error);
       return true;
     }
   }
@@ -338,7 +336,6 @@ export default function RegisterEstudentForm({ defeaultValues: defaultValues, on
         if (!codeOk || !cedulaUnique) return
       }
 
-      console.error('Error inesperado al validar:', validationError);
       // No mostrar toast: el usuario ve la burbuja si aplica
     }
   };

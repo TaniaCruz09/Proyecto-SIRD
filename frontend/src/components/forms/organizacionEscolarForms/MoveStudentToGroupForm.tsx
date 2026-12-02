@@ -33,7 +33,7 @@ export default function MoveStudentToGroupForm({
         const gruposData = await getGruposPorAnioYGrado(idAnioLectivo, gradoId);
         setGrupos(gruposData);
       } catch (error) {
-        console.error("Error cargando grupos:", error);
+        /* error ignorado: no se registra en consola */
       }
     };
     fetchGrupos();
@@ -56,9 +56,26 @@ export default function MoveStudentToGroupForm({
       const result = await moverEstudianteDeGrupo(estudianteId, grupoOrigenId, nuevoGrupoId as number);
 
       onSuccess();
+
+      // Las notas de materias que no se dictan en el grupo destino se quedan archivadas
+      // en el acta del grupo anterior: se informa para que no parezca que se perdieron.
+      const resumen = result?.resumen;
+      const partes = ["El estudiante se movió exitosamente al nuevo grupo."];
+      if (resumen?.notasMovidas > 0) {
+        partes.push(`${resumen.notasMovidas} calificación(es) se trasladaron al nuevo grupo.`);
+      }
+      if (resumen?.notasEnGrupoAnterior > 0) {
+        partes.push(
+          `${resumen.notasEnGrupoAnterior} calificación(es) quedaron en el grupo anterior porque esa materia no se dicta en el nuevo grupo.`,
+        );
+      }
+      if (resumen?.advertencia) {
+        partes.push(resumen.advertencia);
+      }
+
       toast({
         title: "Estudiante movido",
-        description: "El estudiante se movió exitosamente al nuevo grupo.",
+        description: partes.join(" "),
         variant: "success",
       });
     } catch (error: any) {

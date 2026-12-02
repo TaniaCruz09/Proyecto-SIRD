@@ -37,7 +37,7 @@ export default function CentroEducativoForm({
         ]);
         setMunicipios(municipiosData);
       } catch (error) {
-        console.error("Error al cargar los datos:", error);
+        /* error ignorado: no se registra en consola */
       }
     };
     fetchData();
@@ -97,7 +97,6 @@ export default function CentroEducativoForm({
 
     onSuccess();
   } catch (error) {
-    console.error("Error al guardar el centro:", error);
     toast({
       title: "Error al guardar",
       description: "No se pudo guardar el centro educativo.",

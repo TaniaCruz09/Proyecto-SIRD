@@ -29,8 +29,6 @@ export default function OrganizacionEscolar() {
         } catch (error: any) {
             if (error.message === "Unauthorized") {
                 router.push("/auth/login"); // redirigir en cliente
-            } else {
-                console.error(error);
             }
         }
     }

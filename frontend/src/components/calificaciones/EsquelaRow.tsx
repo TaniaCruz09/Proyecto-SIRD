@@ -852,7 +852,6 @@ export function EsquelaRow({ esquelaHeadId, estudianteId }: EsquelaRowProps) {
       setPdfUrl(url)
       setPdfModalOpen(true)
     } catch (error) {
-      console.error("Error generando el PDF:", error)
       setPdfError(error instanceof Error ? error.message : "Error desconocido al generar el PDF")
     } finally {
       setPdfLoading(false)

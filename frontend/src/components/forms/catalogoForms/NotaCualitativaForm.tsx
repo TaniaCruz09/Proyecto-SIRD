@@ -86,7 +86,6 @@ export default function NotaCualitativaForm({
       }
       onSuccess();
     } catch (error) {
-      console.error("Error al guardar o actualizar nota cualitativa:", error);
       toast({
         title: "Error",
         description: "No se pudo guardar la nota cualitativa.",

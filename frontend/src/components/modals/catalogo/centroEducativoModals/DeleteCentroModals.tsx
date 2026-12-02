@@ -30,7 +30,6 @@ export default function DeleteCentroEducativoModal({ idEliminar, fetchCentroEduc
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar centro educativo", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el centro educativo.",

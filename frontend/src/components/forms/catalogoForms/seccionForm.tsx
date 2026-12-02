@@ -47,7 +47,7 @@ export default function SeccionForm({
       onSuccess();
 
     } catch (error) {
-      console.error("Error al guardar o actualizar seccion:", error);
+      /* error ignorado: no se registra en consola */
     }
   }
 

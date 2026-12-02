@@ -11,7 +11,6 @@ interface ModalidadRowProp{
 }
 
 export default function ModalidadRow({fetchModalidad, modalidad}:ModalidadRowProp) {
-  console.log("Modalidades recibidas:", modalidad);
   return (
     <tr className="hover:bg-gray-100 cursor-pointer">
         <td className="p-3 border-b border-gray-200">{modalidad.id}</td>

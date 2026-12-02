@@ -16,7 +16,7 @@ export default function Page() {
       const response = await getDocentes();
       setDocentes(response || []);
     } catch (error: unknown) {
-      console.error(error);
+      /* error ignorado: no se registra en consola */
     }
   };
 

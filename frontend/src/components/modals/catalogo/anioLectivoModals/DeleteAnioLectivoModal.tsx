@@ -35,7 +35,6 @@ export default function DeleteAñoLectivoModal({ idEliminar, fetchAñoLectivo }:
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la año lectivo", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el año lectivo.",

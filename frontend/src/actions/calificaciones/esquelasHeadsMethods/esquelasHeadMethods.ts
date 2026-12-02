@@ -21,7 +21,6 @@ export async function getEsquelaByGrupo(id: number) {
         // si no hay data, devolvemos null (no lanzar error)
         return response?.data || null;
     } catch (error) {
-        console.error("Error en getEsquelaByGrupo:", error);
         return null; // en caso de error, asumimos que no hay esquela
     }
 }

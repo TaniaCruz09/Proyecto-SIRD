@@ -30,7 +30,6 @@ export default function DeleteGradosModal({ idEliminar, fetchGrados }: DeleteGra
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar el grado", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el grado.",

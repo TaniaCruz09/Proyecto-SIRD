@@ -11,7 +11,6 @@ interface GeneroRowProp{
 }
 
 export default function GeneroRow({fetchGenero, genero}:GeneroRowProp) {
-  console.log("Generos recibidos:", genero);
   return (
     <tr className="hover:bg-gray-100 cursor-pointer">
         <td className="p-3 border-b border-gray-200">{genero.id}</td>

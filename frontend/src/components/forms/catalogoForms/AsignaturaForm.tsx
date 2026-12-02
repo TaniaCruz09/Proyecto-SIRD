@@ -42,7 +42,7 @@ export default function AsignaturaForm({
       onSuccess();
 
     } catch (error) {
-      console.error("Error al guardar o actualizar asignatura:", error);
+      /* error ignorado: no se registra en consola */
     }
   }
 

@@ -30,7 +30,6 @@ export default function DeleteSexoModal({ idEliminar, fetchGenero }: DeleteSexoM
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la sexo", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el genero.",

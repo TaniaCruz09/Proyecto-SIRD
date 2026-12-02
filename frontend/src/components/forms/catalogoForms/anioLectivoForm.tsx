@@ -116,7 +116,6 @@ export function AnioLectivoForm({ defaultValues, onSuccess }: AnioLectivoFormPro
           (Array.isArray(cortesData) ? (cortesData as Corte[]) : []).sort((left, right) => left.id - right.id),
         );
       } catch (error) {
-        console.error("Error al cargar catálogos del año lectivo:", error);
         toast({
           title: "No se pudieron cargar los catálogos",
           description: "Revisa los catálogos de periodización y cortes antes de continuar.",
@@ -374,7 +373,6 @@ export function AnioLectivoForm({ defaultValues, onSuccess }: AnioLectivoFormPro
         onSuccess(createdAnioLectivo);
       }
     } catch (error) {
-      console.error("Error al guardar año lectivo:", error);
       toast({
         title: "Error al guardar",
         description: "No se pudo guardar la configuración del año lectivo.",

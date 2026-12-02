@@ -54,7 +54,7 @@ export default function GrupoForm({ defaultValues, onSuccess, organizacionEscola
                 setSecciones(seccionData);
                 setDocentes(docenteGuiaData);
             } catch (error) {
-                console.error("Error al cargar los datos del formulario:", error);
+                /* error ignorado: no se registra en consola */
             }
         }
         fetchData();
@@ -118,7 +118,6 @@ export default function GrupoForm({ defaultValues, onSuccess, organizacionEscola
             }
             await onSuccess();
         } catch (error) {
-            console.error("Error al guardar o actualizar grupo:", error);
             toast({
                 title: "Error al guardar",
                 description: "Ocurrio un error al guardar el grupo.",

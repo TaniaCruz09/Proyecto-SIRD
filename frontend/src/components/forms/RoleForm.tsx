@@ -70,7 +70,6 @@ const RoleForm = ({defaultValues, onSuccess }: RoleFormProps) => {
         description: "No se pudo guardar el rol.",
         variant: "destructive",
       })
-      console.error("Error al Guardar Roles", error);
     }
   }
 

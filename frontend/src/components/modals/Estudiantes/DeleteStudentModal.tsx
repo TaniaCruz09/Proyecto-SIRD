@@ -62,7 +62,6 @@ export default function DeleteStudentModal({
         variant: "success",
       });
     } catch (error) {
-      console.error("Error al eliminar usuario", error);
       toast({
         title: "No se pudo eliminar",
         description: "Ocurrio un error al intentar eliminar al estudiante.",

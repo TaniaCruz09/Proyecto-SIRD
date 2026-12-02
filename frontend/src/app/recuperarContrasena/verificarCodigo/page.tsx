@@ -16,7 +16,6 @@ export default function VerificarCodigoPage() {
 
   useEffect(() => {
     const savedEmail = localStorage.getItem('recoveryEmail');
-    console.log('Email guardado en localStorage:', savedEmail);
     if (savedEmail) setEmail(savedEmail);
   }, []);
 
@@ -35,10 +34,8 @@ export default function VerificarCodigoPage() {
 
     try {
       const res = await verifyResetCode(savedEmail, code);
-      console.log('respuesta del backend', res);
 
       if (res?.token) {
-        console.log('✅ Token recibido del backend:', res.token);
         localStorage.setItem('resetToken', res.token);
 
         //modal de confirmacion 
@@ -53,7 +50,6 @@ export default function VerificarCodigoPage() {
         setError('Código inválido o expirado.');
       }
     } catch (err: any) {
-      console.error('Error al verificar el código:', err);
       setError(err.response?.data?.message || err.message || 'Error en la solicitud. Intente de nuevo.');
     } finally {
       setLoading(false);

@@ -46,7 +46,6 @@ export default function EtniaForm({
       onSuccess();
 
     } catch (error) {
-      console.error("Error al guardar o actualizar la etnia:", error);
       toast({
         title: "Error al guardar",
         description: "No se pudo guardar la etnia.",

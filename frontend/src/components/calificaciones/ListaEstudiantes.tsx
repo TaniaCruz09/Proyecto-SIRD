@@ -27,7 +27,7 @@ export default function ListaEstudiantes({
                     const rows = await getEsquelaRowByEstudianteAndAnio(est.id, anioLectivo)
                     allNotas[est.id] = rows // guardar todas las notas por estudiante
                 } catch (error) {
-                    console.error(`Error al traer notas del estudiante ${est.id}:`, error)
+                    /* error ignorado: no se registra en consola */
                 }
             }
             setNotasBD(allNotas)
@@ -44,6 +44,22 @@ export default function ListaEstudiantes({
                 <div className="col-span-2">Código</div>
                 <div className="col-span-1 text-center">Sexo</div>
                 <div className="col-span-4">Calificación</div>
+            </div>
+
+            {/* Leyenda de colores de la fila según la nota */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm border border-red-300 bg-red-100" aria-hidden="true" />
+                    Menos de 60
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm border border-blue-300 bg-blue-100" aria-hidden="true" />
+                    De 60 a 89
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm border border-emerald-300 bg-emerald-100" aria-hidden="true" />
+                    De 90 a 100
+                </span>
             </div>
 
             {estudiantes.map((est: any) => (

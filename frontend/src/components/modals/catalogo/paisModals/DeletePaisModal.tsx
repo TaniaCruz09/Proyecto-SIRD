@@ -30,7 +30,6 @@ export default function DeletePaisModal({ idEliminar, fetchPaises }: DeletePaisM
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar el Pais", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el pais.",

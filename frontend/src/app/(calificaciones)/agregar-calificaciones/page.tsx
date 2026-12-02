@@ -360,7 +360,7 @@ export default function Calificaciones({
                                 .map((item) => [Number(item.corte_id), item]),
                         )
                     } catch (error) {
-                        console.warn("No se pudo cargar la calendarización del año lectivo", error)
+                        /* error ignorado: no se registra en consola */
                     }
                 }
 
@@ -382,7 +382,7 @@ export default function Calificaciones({
                     }),
                 )
             } catch (error) {
-                console.error("Error al cargar los cortes evaluativos", error)
+                /* error ignorado: no se registra en consola */
             }
         }
 
@@ -473,7 +473,7 @@ export default function Calificaciones({
                     })
                 }
             } catch (err) {
-                console.warn("No se pudo restaurar localStorage:", err)
+                /* error ignorado: no se registra en consola */
             }
 
             // 2) Si la respuesta del backend incluye filas (esquela_row / esquelaRows / rows), intentar restaurarlas
@@ -536,7 +536,6 @@ export default function Calificaciones({
             if (asignaturasArray.length > 0) setAsignaturaActiva(asignaturasArray[0].id)
 
         } catch (error) {
-            console.error("Error fetching grupo o asignaturas:", error)
             setEstudiantes([])
             setAsignaturas([])
         }
@@ -557,7 +556,7 @@ export default function Calificaciones({
             })
             localStorage.setItem(storageKey, JSON.stringify(saveObj))
         } catch (err) {
-            console.warn("Error al persistir en localStorage", err)
+            /* error ignorado: no se registra en consola */
         }
     }
 
@@ -715,7 +714,6 @@ export default function Calificaciones({
                 variant: "success",
             })
         } catch (error: any) {
-            console.error("Error al guardar nota:", error);
             setGuardando(false);
             const mensaje = error?.response?.data?.message?.[0] || error?.response?.data?.message || error?.message || "Ocurrió un error al guardar la nota.";
             toast({
@@ -754,7 +752,6 @@ export default function Calificaciones({
 
             toast({ title: "Calificación eliminada", description: "La calificación se eliminó correctamente.", variant: "success" });
         } catch (error: any) {
-            console.error("Error al eliminar nota:", error);
             const mensaje = error?.response?.data?.message?.[0] || error?.response?.data?.message || error?.message || "Error al eliminar la nota";
             toast({ title: "Error al eliminar", description: mensaje, variant: "destructive" });
         }

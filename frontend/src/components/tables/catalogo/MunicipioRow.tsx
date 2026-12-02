@@ -11,7 +11,6 @@ interface MunicipioRowProp{
 }
 
 export default function MunicipioRow({fetchMunicipio, municipio}:MunicipioRowProp) {
-  console.log("Municipios recibidos:", municipio);
   return (
     <tr className="hover:bg-gray-100 cursor-pointer">
         <td className="p-3 border-b border-gray-200">{municipio.id}</td>

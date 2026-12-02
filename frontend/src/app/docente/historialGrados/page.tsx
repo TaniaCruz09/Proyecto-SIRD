@@ -148,6 +148,7 @@ export default function HistorialGradosPage() {
               const esquela = await getEsquelaByGrupo(grupoId)
               if (esquela?.id) grupo.esquelaHead = esquela
             } catch {
+              /* error ignorado: no se registra en consola */
               // sin esquela: el botón queda deshabilitado
             }
           }
@@ -165,7 +166,7 @@ export default function HistorialGradosPage() {
 
         setGrupos(historial)
       } catch (error) {
-        console.error("Error fetching historial del docente:", error)
+        /* error ignorado: no se registra en consola */
       }
     }
 
@@ -188,12 +189,18 @@ export default function HistorialGradosPage() {
         .includes(searchYear)
   )
 
+  const totalPages = Math.ceil(filteredHistoricalClasses.length / ITEMS_PER_PAGE)
+
   // Resetear a página 1 cuando cambia la búsqueda
   useEffect(() => {
     setCurrentPage(1)
   }, [searchYear])
 
-  const totalPages = Math.ceil(filteredHistoricalClasses.length / ITEMS_PER_PAGE)
+  // Nunca quedarse en una página inexistente si el historial se reduce
+  useEffect(() => {
+    setCurrentPage((p) => (p > totalPages ? Math.max(totalPages, 1) : p))
+  }, [totalPages])
+
   const paginatedClasses = filteredHistoricalClasses.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
@@ -316,36 +323,43 @@ export default function HistorialGradosPage() {
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-8">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="bg-white"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+            <div className="mt-8 flex flex-col items-center gap-3">
+              <p className="text-sm text-gray-500">
+                Mostrando {(currentPage - 1) * ITEMS_PER_PAGE + 1}–
+                {Math.min(currentPage * ITEMS_PER_PAGE, filteredHistoricalClasses.length)} de{" "}
+                {filteredHistoricalClasses.length} grupos
+              </p>
+              <div className="flex items-center justify-center gap-2">
                 <Button
-                  key={page}
-                  variant={currentPage === page ? "default" : "outline"}
+                  variant="outline"
                   size="sm"
-                  onClick={() => setCurrentPage(page)}
-                  className={currentPage === page ? "bg-blue-500 text-white" : "bg-white"}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="bg-white"
                 >
-                  {page}
+                  <ChevronLeft className="h-4 w-4" />
                 </Button>
-              ))}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="bg-white"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <Button
+                    key={page}
+                    variant={currentPage === page ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setCurrentPage(page)}
+                    className={currentPage === page ? "bg-blue-500 text-white" : "bg-white"}
+                  >
+                    {page}
+                  </Button>
+                ))}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="bg-white"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           )}
           </>

@@ -36,7 +36,7 @@ export default function BuscarAsignarEstudianteAutocomplete({
                 const data = await getFiltarStudent("", anioId);
                 setStudents(data);
             } catch (e) {
-                console.error("Error cargando estudiantes", e);
+                /* error ignorado: no se registra en consola */
             } finally {
                 setLoading(false);
             }
@@ -114,7 +114,6 @@ export default function BuscarAsignarEstudianteAutocomplete({
             setQuery("");
             setFiltered([]);
         } catch (e) {
-            console.error("Error asignando estudiante", e);
 
             const grupoAsignado = getGrupoAsignadoLabel(student);
             const errorMessage = e instanceof Error ? e.message : "No se pudo asignar el estudiante";

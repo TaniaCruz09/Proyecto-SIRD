@@ -63,7 +63,6 @@ export default function DeleteDocenteModal({
         variant: "success",
       });
     } catch (error) {
-      console.error("Error al eliminar docente", error);
       toast({
         title: "No se pudo eliminar",
         description: "Ocurrio un error al intentar eliminar al docente.",

@@ -8,8 +8,6 @@ export async function getOrganizacionEscolar() {
     if (!response.data || response.error) {
         throw new Error(response?.error || "Error al obtener la organizacion escolar");
     }
-    console.log("📦 Esta es la respuesta completa del backend:");
-    console.log(JSON.stringify(response.data, null, 2));
 
     return response.data
 

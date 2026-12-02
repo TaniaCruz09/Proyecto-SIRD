@@ -30,7 +30,6 @@ export default function DeleteNotaCualitativaModal({ idEliminar, fetchNotas }: D
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la nota cualitativa", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar la nota cualitativa.",

@@ -47,7 +47,6 @@ export default function GrupoTableForm({ idOrganizacion, onSuccess }: GrupoTable
                 setSecciones(seccionData)
                 setDocentes(docenteGuiaData)
             } catch (error) {
-                console.error("Error al cargar los datos del formulario:", error)
                 toast({
                     title: "Error",
                     description: "No se pudieron cargar los datos del formulario",
@@ -99,7 +98,6 @@ export default function GrupoTableForm({ idOrganizacion, onSuccess }: GrupoTable
                 description: "Grupo agregado correctamente",
             })
         } catch (error) {
-            console.error("Error al guardar grupo:", error)
             toast({
                 title: "Error",
                 description: "No se pudo guardar el grupo",

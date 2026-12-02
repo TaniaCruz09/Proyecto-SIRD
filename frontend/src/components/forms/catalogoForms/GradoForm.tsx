@@ -14,6 +14,7 @@ export default function GradoForm({
 }: GradoFormProps) {
   const { toast } = useToast();
   const [grado, setGrado] = useState<string>("");
+  const [orden, setOrden] = useState<string>("");
 
   const isEdit = Boolean(defaultValues?.id);
 
@@ -21,22 +22,40 @@ export default function GradoForm({
   useEffect(() => {
     if (defaultValues) {
       setGrado(defaultValues.grades || "");
+      setOrden(defaultValues.orden != null ? String(defaultValues.orden) : "");
     }
   }, [defaultValues]);
 
   //funcion que gaurda o edita
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // La secuencia es opcional: si se deja vacía el servidor la asigna al
+    // final. Si se escribe, tiene que ser un entero positivo.
+    const secuencia = orden.trim() === "" ? undefined : Number(orden);
+
+    if (
+      secuencia !== undefined &&
+      (!Number.isInteger(secuencia) || secuencia < 1)
+    ) {
+      toast({
+        title: "Secuencia inválida",
+        description: "La secuencia debe ser un número entero mayor o igual a 1.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       if (isEdit && defaultValues?.id) {
-        await updateGrado(defaultValues.id, { grades: grado })
+        await updateGrado(defaultValues.id, { grades: grado, orden: secuencia })
         toast({
           title: "Registro actualizado",
           description: "El grado se actualizo correctamente.",
           variant: "success",
         });
       } else {
-        await saveGrado({ grades: grado })
+        await saveGrado({ grades: grado, orden: secuencia })
         toast({
           title: "Registro guardado",
           description: "El grado se guardo correctamente.",
@@ -46,7 +65,16 @@ export default function GradoForm({
       onSuccess();
 
     } catch (error) {
-      console.error("Error al guardar o actualizar Grado:", error);
+      // El servidor rechaza secuencias repetidas: hay que mostrarlo para que
+      // el usuario sepa qué corregir en lugar de dejar el formulario mudo.
+      toast({
+        title: "No se pudo guardar el grado",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Ocurrió un error al guardar el grado.",
+        variant: "destructive",
+      });
     }
   }
 
@@ -68,6 +96,30 @@ export default function GradoForm({
           className="w-full p-3 border rounded-2xl border-gray-300 text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all duration-300 placeholder-gray-400"
           required
         />
+      </div>
+
+      <div>
+        <label
+          htmlFor="orden-grado"
+          className="block mb-1 text-sm font-medium text-gray-700"
+        >
+          Secuencia académica
+        </label>
+        <input
+          id="orden-grado"
+          type="number"
+          min={1}
+          step={1}
+          inputMode="numeric"
+          placeholder="Ej. 1 para el primer grado"
+          value={orden}
+          onChange={(e) => setOrden(e.target.value)}
+          className="w-full p-3 border rounded-2xl border-gray-300 text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all duration-300 placeholder-gray-400"
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          Define el orden de promoción: el grado siguiente se calcula con esta
+          secuencia + 1. Si la dejas vacía se asigna al final.
+        </p>
       </div>
 
       <div className="flex justify-center">

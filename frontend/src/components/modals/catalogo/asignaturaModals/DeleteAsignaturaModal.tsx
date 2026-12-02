@@ -30,7 +30,6 @@ export default function DeleteAsignaturaModal({ idEliminar, fetchAsignaturas }: 
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la Asignatura", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar la asignatura.",

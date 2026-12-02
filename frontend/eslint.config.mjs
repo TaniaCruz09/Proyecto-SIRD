@@ -6,6 +6,8 @@ export default defineConfig([
   {
     rules: {
       "react-hooks/set-state-in-effect": "off",
+      // La consola del navegador debe quedar limpia para el usuario final.
+      "no-console": "error",
     },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),

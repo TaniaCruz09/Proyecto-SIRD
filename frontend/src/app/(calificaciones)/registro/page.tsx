@@ -24,7 +24,6 @@ export default function RegistroCalificaciones() {
                     setEstudiantes(soloEstudiantes);
                 })
                 .catch(err => {
-                    console.error("Error en el useEffect al obtener estudiantes:", err);
                     setEstudiantes([]);
                 });
 

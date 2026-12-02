@@ -34,7 +34,7 @@ export default function OrganizacionEscolarForm({ defaultValues, onSuccess }: Or
                 setAniosLectivos(anioLectivoData);
                 setTurnos(turnoData);
             } catch (error) {
-                console.error("Error al cargar los datos del formulario:", error);
+                /* error ignorado: no se registra en consola */
             }
         }
         fetchData();
@@ -49,7 +49,6 @@ export default function OrganizacionEscolarForm({ defaultValues, onSuccess }: Or
             if (
                 !selectedAnioEscolar || !selectedTurno
             ) {
-                console.error("Faltan campos requeridos");
                 return;
             }
 
@@ -67,7 +66,6 @@ export default function OrganizacionEscolarForm({ defaultValues, onSuccess }: Or
             onSuccess();
         } catch (error) {
             toast({ title: "Error", description: "No se pudo guardar la organización escolar.", variant: "destructive" })
-            console.error("Error al guardar o actualizar organizacion Escolar:", error);
         }
     }
 

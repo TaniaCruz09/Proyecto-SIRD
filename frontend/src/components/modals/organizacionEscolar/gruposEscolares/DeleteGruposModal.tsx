@@ -30,7 +30,6 @@ export default function DeleteGruposModal({ idEliminar, fetchGrupos }: DeleteGru
                 variant: 'success',
             });
         } catch (error) {
-            console.error("Error al eliminar el grupo", error);
             toast({
                 title: 'Error al eliminar',
                 description: 'No se pudo eliminar el grupo.',

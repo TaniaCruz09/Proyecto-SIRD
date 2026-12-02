@@ -30,7 +30,6 @@ export default function DeleteSeccionModal({ idEliminar, fetchSecciones }: Delet
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la seccion", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar la sección.",

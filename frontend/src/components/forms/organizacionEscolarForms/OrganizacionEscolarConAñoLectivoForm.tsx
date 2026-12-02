@@ -42,7 +42,7 @@ export function OrganizacionEscolarConAnioLectivoForm({ idAnioLectivo, onSuccess
                 setTurnos(turnosData);
                 setAniosLectivos(aniosLectivos)
             } catch (error) {
-                console.error("Error cargando datos:", error);
+                /* error ignorado: no se registra en consola */
             }
         };
         fetchData();
@@ -75,7 +75,6 @@ export function OrganizacionEscolarConAnioLectivoForm({ idAnioLectivo, onSuccess
                 turno: { id: parseInt(formData.turno) },
             };
 
-            console.log(payload)
             await saveOrganizacionEscolar(payload); // solo un request
 
             toast({
@@ -84,7 +83,6 @@ export function OrganizacionEscolarConAnioLectivoForm({ idAnioLectivo, onSuccess
             });
             await onSuccess?.();
         } catch (error) {
-            console.error(error);
             toast({ title: "Error", description: "No se pudo guardar la organización", variant: "destructive" });
         } finally {
             setIsLoading(false);

@@ -30,7 +30,6 @@ export default function DeleteEtniaModal({ idEliminar, fetchEtnias }: DeleteEtni
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la etnia", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar la etnia.",

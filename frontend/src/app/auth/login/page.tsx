@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { normalizeRoles } from '@/utils/roles'
 import Link from 'next/link'
 import AlertCard from '@/components/alertReutilizable/AlertCard'
+import { HttpError } from '@/utils/cliente-http'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -16,12 +17,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setSowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [errorTitle, setErrorTitle] = useState('Error al iniciar sesión')
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setErrorTitle('Error al iniciar sesión')
 
     try {
   
@@ -49,8 +52,30 @@ export default function LoginPage() {
         router.push('/auth/selectRole')
       }
     } catch (err: any) {
-      console.log('Error al iniciar sesión:', err)
-      setError(err?.message || err?.response?.data?.message || 'Error desconocido')
+      if (err instanceof HttpError && err.status === 429) {
+        const waitMinutes = err.retryAfterSeconds
+          ? Math.max(1, Math.ceil(err.retryAfterSeconds / 60))
+          : undefined
+        const retryMessage = waitMinutes
+          ? `Inténtalo de nuevo en aproximadamente ${waitMinutes} ${waitMinutes === 1 ? 'minuto' : 'minutos'}.`
+          : 'Inténtalo de nuevo más tarde.'
+
+        setErrorTitle('Demasiados intentos')
+        setError(`Por seguridad, el inicio de sesión se limitó temporalmente. ${retryMessage}`)
+      } else if (
+        err instanceof HttpError &&
+        err.status === 401 &&
+        err.rateLimitRemaining !== undefined
+      ) {
+        const remainingMessage = err.rateLimitRemaining === 0
+          ? 'Este fue el último intento permitido. Un nuevo intento pausará temporalmente el inicio de sesión.'
+          : `Te ${err.rateLimitRemaining === 1 ? 'queda' : 'quedan'} ${err.rateLimitRemaining} ${err.rateLimitRemaining === 1 ? 'intento' : 'intentos'} antes de la pausa temporal.`
+
+        setErrorTitle('Credenciales inválidas')
+        setError(`${err.message}. ${remainingMessage}`)
+      } else {
+        setError(err instanceof Error ? err.message : 'Error desconocido')
+      }
     } finally {
       setLoading(false)
     }
@@ -190,10 +215,13 @@ export default function LoginPage() {
       {error && (
         <AlertCard
           type="error"
-          title="Error al iniciar sesión"
+          title={errorTitle}
           message={error ?? 'El usuario ingresado no es válido'}
-          buttonText="Intentar de nuevo"
-          onAction={() => setError(null)}
+          buttonText={errorTitle === 'Demasiados intentos' ? 'Entendido' : 'Intentar de nuevo'}
+          onAction={() => {
+            setError(null)
+            setErrorTitle('Error al iniciar sesión')
+          }}
           show={!!error}
         />
       )}

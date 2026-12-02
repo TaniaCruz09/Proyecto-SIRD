@@ -46,7 +46,6 @@ export default function DepartamentoForm({
       onSuccess();
 
     }catch (error) {
-      console.error("Error al guardar o actualizar departamento:", error);
       toast({
         title: "Error al guardar",
         description: "No se pudo guardar el departamento.",

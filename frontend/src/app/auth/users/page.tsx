@@ -31,7 +31,7 @@ export default function Users() {
       const res = await getUser();
       setUsuarios(res?.data || []);
     } catch (error) {
-      console.error("Error al obtener usuarios", error);
+      /* error ignorado: no se registra en consola */
     }
   };
 
@@ -56,7 +56,6 @@ export default function Users() {
       })
       fetchUsers();
     } catch (error) {
-      console.error("Error al eliminar usuario", error);
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el usuario.",

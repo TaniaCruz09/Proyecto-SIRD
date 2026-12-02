@@ -60,8 +60,11 @@ export default function CardCortesEvaluativos({
                         ? `Período ${tipoPeriodizacionLabel} `
                         : "Seleccionar Período de Calificación"}
                 </CardTitle>
-                <CardDescription>
-                    Los cortes se habilitan por secuencia: puedes avanzar al siguiente aunque aún no inicie su fecha. La captura de notas se habilita según las fechas configuradas en la calendarización del año lectivo
+                <CardDescription className="leading-relaxed">
+                    Los cortes se abren en orden: necesitas completar las notas del corte anterior,
+                    o que este ya haya cerrado por fecha. Puedes abrir un corte futuro, pero solo se
+                    guardan notas dentro del rango configurado en la calendarización del año lectivo;
+                    si un corte no está calendarizado, no se puede abrir.
                 </CardDescription>
             </CardHeader>
 

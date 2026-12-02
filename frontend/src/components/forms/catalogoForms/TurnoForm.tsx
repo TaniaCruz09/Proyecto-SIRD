@@ -81,7 +81,7 @@ export default function TurnoForm({
       onSuccess();
 
     } catch (error) {
-      console.error("Error al guardar o actualizar turno:", error);
+      /* error ignorado: no se registra en consola */
     }
   }
 

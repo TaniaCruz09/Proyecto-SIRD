@@ -31,7 +31,7 @@ export default function GenerarEsquelaButton({ grupoId }: GenerarEsquelaButtonPr
                 router.push(`/esquela-calificaciones/${response.id}`)
             }
         } catch (error) {
-            console.error("Error generando esquela:", error)
+            /* error ignorado: no se registra en consola */
         }
     }
 

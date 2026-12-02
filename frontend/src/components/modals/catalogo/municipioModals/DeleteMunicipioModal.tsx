@@ -30,7 +30,6 @@ export default function DeleteMunicipioModal({ idEliminar, fetchMunicipios }: De
         variant: "success",
       });
     } catch (error) {
-      console.error("error al eliminar la municipio", error)
       toast({
         title: "Error al eliminar",
         description: "No se pudo eliminar el municipio.",

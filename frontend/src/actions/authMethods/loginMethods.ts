@@ -27,7 +27,6 @@ export async function SelectRole(role: RolePayload) {
     const response = await feching(endPoint, "no-cache", "POST", role)
     return response;
   } catch (error) {
-    console.error("Error en selectRole:", error)
     throw error
   }
 }
@@ -43,7 +42,6 @@ export async function logoutUser() {
     const response = await feching(endPoint, "no-cache", "POST")
     return response
   } catch (error) {
-    console.error("Error en logoutUser:", error)
     throw error
   }
 
@@ -77,7 +75,6 @@ export async function refreshSession() {
     const response = await feching(endPoint, "no-cache", "POST")
     return response
   } catch (error) {
-    console.error("Error en refreshSession:", error)
     throw error
   }
 }
