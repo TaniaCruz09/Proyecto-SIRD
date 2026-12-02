@@ -23,21 +23,21 @@ export class CreateTipoPeriodizacionDto {
 
   @IsOptional()
   @IsNumber()
-  user_create_id: number;
+  user_create_id?: number;
 
   @IsOptional()
   @IsDate()
-  create_at: Date;
+  create_at?: Date;
 
   @IsOptional()
   @IsDate()
-  update_at: Date;
+  update_at?: Date;
 
   @IsOptional()
   @IsNumber()
-  user_update_id: number;
+  user_update_id?: number;
 
   @IsOptional()
   @IsDate()
-  deleted_at: Date;
+  deleted_at?: Date;
 }

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProfessionsDto } from '../dtos/professions.dto';
+import { AcademicLevelEntity } from '../entities/academiclevel.entity';
 import { ProfessionsEntity } from '../entities/professions.entity';
 
 @Injectable()
@@ -9,15 +10,44 @@ export class ProfessionsService {
   constructor(
     @InjectRepository(ProfessionsEntity)
     private readonly ProfessionsRepo: Repository<ProfessionsEntity>,
+    @InjectRepository(AcademicLevelEntity)
+    private readonly AcademicLevelRepo: Repository<AcademicLevelEntity>,
   ) {}
 
+  /**
+   * Valida que el nivel académico exista y no esté eliminado.
+   * `null`/`undefined` se aceptan porque la columna es opcional (datos históricos).
+   */
+  private async assertNivelAcademico(
+    academicLevelId?: number | null,
+  ): Promise<void> {
+    if (academicLevelId === undefined || academicLevelId === null) {
+      return;
+    }
+
+    const nivel = await this.AcademicLevelRepo.findOne({
+      where: { id: academicLevelId },
+    });
+
+    if (!nivel) {
+      throw new NotFoundException(
+        'El nivel académico seleccionado no existe o fue eliminado',
+      );
+    }
+  }
+
   async created(payload: ProfessionsDto) {
+    await this.assertNivelAcademico(payload.academic_level_id);
+
     const profession = await this.ProfessionsRepo.create(payload);
     return await this.ProfessionsRepo.save(profession);
   }
 
       async getProfessions(): Promise<ProfessionsEntity[]>{
-        const profession = await this.ProfessionsRepo.find();
+        const profession = await this.ProfessionsRepo.find({
+          relations: { academic_level: true },
+          order: { profession: 'ASC' },
+        });
         return profession;
         
       }
@@ -26,6 +56,7 @@ export class ProfessionsService {
   async getProfessionsById(id: number): Promise<ProfessionsEntity> {
     const profession = await this.ProfessionsRepo.findOne({
       where: { id },
+      relations: { academic_level: true },
     });
 
     return profession;
@@ -60,6 +91,8 @@ export class ProfessionsService {
     if (!profession) {
       throw new NotFoundException('Profesión no encontrada');
     }
+
+    await this.assertNivelAcademico(payload.academic_level_id);
 
     // Actualizar solo los campos enviados, conservando los valores previos
     Object.assign(profession, payload);

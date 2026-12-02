@@ -21,5 +21,13 @@ module.exports = {
     '@typescript-eslint/explicit-function-return-type': 'off',
     '@typescript-eslint/explicit-module-boundary-types': 'off',
     '@typescript-eslint/no-explicit-any': 'off',
+    'no-console': 'error',
   },
+  overrides: [
+    {
+      // Los scripts CLI (db-init, mail-check, migration-baseline) imprimen a propósito.
+      files: ['src/scripts/**/*.ts'],
+      rules: { 'no-console': 'off' },
+    },
+  ],
 };

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createHmac } from 'crypto';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { DataSource } from 'typeorm';
@@ -41,6 +42,7 @@ const RULES: Record<string, Rule> = {
 
 const CLEANUP_EVERY = 1000;
 let requestCount = 0;
+const logger = new Logger('AuthRateLimit');
 
 function clientIp(req: Request): string {
   return req.ip ?? req.socket?.remoteAddress ?? 'unknown';
@@ -110,6 +112,20 @@ async function enforceLimit(
     ),
   );
 
+  if (identity && rule.account) {
+    const accountBucketIndex = dimensions.findIndex(
+      ({ value }) => value === `account:${identity}`,
+    );
+    if (accountBucketIndex >= 0) {
+      const remaining = Math.max(
+        0,
+        dimensions[accountBucketIndex].limit.max -
+          buckets[accountBucketIndex].hit_count,
+      );
+      res.setHeader('X-RateLimit-Remaining', String(remaining));
+    }
+  }
+
   const exceeded = buckets.filter(
     (bucket, index) => bucket.hit_count > dimensions[index].limit.max,
   );
@@ -170,7 +186,7 @@ export function authRateLimit(
         if (allowed && !res.headersSent) next();
       })
       .catch((error: unknown) => {
-        console.error(
+        logger.error(
           'No se pudo validar el límite de autenticación:',
           error instanceof Error ? error.message : 'error desconocido',
         );

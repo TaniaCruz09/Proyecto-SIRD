@@ -64,7 +64,7 @@ export class AuthService {
         throw error;
       }
 
-      console.error('Error en login:', error);
+      // El filtro de excepciones de Nest registra los 5xx; no duplicamos salida por consola.
       throw new InternalServerErrorException('Error interno del servidor');
     }
   }

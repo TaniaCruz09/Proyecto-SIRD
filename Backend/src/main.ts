@@ -65,6 +65,7 @@ async function bootstrap() {
   );
 
   // El contador compartido en PostgreSQL se aplica igual en todas las instancias.
+  app.useBodyParser('json');
   app.use(
     '/api/v1/auth',
     authRateLimit(

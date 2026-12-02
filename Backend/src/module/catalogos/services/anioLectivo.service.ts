@@ -274,7 +274,7 @@ export class AnioLectivoService {
         return { tipoConfig, plan };
     }
 
-    private async assertCortesExisten(corteIds: number[]): Promise<void> {
+    private async assertCortesExisten(corteIds: number[], anioLectivoId?: number): Promise<void> {
         const ids = normalizarCorteIds(corteIds);
         if (ids.length === 0) {
             throw new BadRequestException('Debes seleccionar al menos un corte');
@@ -285,7 +285,20 @@ export class AnioLectivoService {
             select: ['id'],
         });
         const validIds = new Set(validCortes.map((corte) => corte.id));
-        if (validIds.size !== ids.length) {
+
+        // Un corte retirado del catalogo sigue siendo valido para el anio lectivo
+        // que ya lo tenia asignado: editar ese anio no debe perder la asignacion
+        // historica ni forzar la reconstruccion de su periodizacion.
+        if (anioLectivoId) {
+            const asignados = await this.anioLectivoCorteRepo.find({
+                where: { anioLectivoId, corteId: In(ids) },
+                select: ['corteId'],
+            });
+            asignados.forEach((row) => validIds.add(row.corteId));
+        }
+
+        const faltantes = ids.filter((id) => !validIds.has(id));
+        if (faltantes.length > 0) {
             throw new BadRequestException('Uno o mas cortes no existen o estan eliminados');
         }
     }
@@ -609,23 +622,19 @@ export class AnioLectivoService {
         const ids = (cortes ?? []).map((corte) => corte?.id).filter((id) => Number.isFinite(id));
         const uniqueIds = Array.from(new Set(ids));
 
-        await this.anioLectivoCorteRepo.delete({ anioLectivoId });
-
         if (uniqueIds.length === 0) {
+            await this.anioLectivoCorteRepo.delete({ anioLectivoId });
             await this.syncCalendarizacionesWithCortes(anioLectivoId, [], userId);
             return;
         }
 
-        const validCortes = await this.corteRepo.find({
-            where: { id: In(uniqueIds), delete_at: null },
-            select: ['id'],
-        });
-        const validIds = new Set(validCortes.map((corte) => corte.id));
-        if (validIds.size !== uniqueIds.length) {
-            throw new BadRequestException('Uno o mas cortes no existen o estan eliminados');
-        }
+        // Se valida antes de borrar las relaciones para reconocer los cortes que
+        // ya estaban asignados a este anio, aunque esten fuera del catalogo activo.
+        await this.assertCortesExisten(uniqueIds, anioLectivoId);
 
-        const rows = Array.from(validIds).map((corteId) =>
+        await this.anioLectivoCorteRepo.delete({ anioLectivoId });
+
+        const rows = uniqueIds.map((corteId) =>
             this.anioLectivoCorteRepo.create({
                 anioLectivo: { id: anioLectivoId } as AnioLectivo,
                 corte: { id: corteId } as Cortes,
@@ -633,7 +642,7 @@ export class AnioLectivoService {
         );
 
         await this.anioLectivoCorteRepo.save(rows);
-        await this.syncCalendarizacionesWithCortes(anioLectivoId, Array.from(validIds), userId);
+        await this.syncCalendarizacionesWithCortes(anioLectivoId, uniqueIds, userId);
     }
 
     private async replacePeriodos(
@@ -811,21 +820,25 @@ export class AnioLectivoService {
                 const gadIds = gadRows.map((row) => row.id).filter((gadId) => Number.isFinite(gadId));
 
                 if (gadIds.length > 0) {
+                    // Borrado logico: las matriculas y las notas historicas deben
+                    // poder recuperarse si el anio lectivo se restaura.
                     await manager
                         .getRepository(GrupoAsignaturaConEstudiantes)
                         .createQueryBuilder()
-                        .delete()
-                        .from(GrupoAsignaturaConEstudiantes)
-                        .where('grupoAsignaturaDocenteId IN (:...gadIds)', { gadIds })
+                        .update()
+                        .set({ deleted_at: new Date(), deleted_at_id: userId })
+                        .where('grupo_asignatura_docente_id IN (:...gadIds)', { gadIds })
+                        .andWhere('deleted_at IS NULL')
                         .execute();
                 }
 
                 await manager
                     .getRepository(GrupoAsignaturaDocente)
                     .createQueryBuilder()
-                    .delete()
-                    .from(GrupoAsignaturaDocente)
+                    .update()
+                    .set({ deleted_at: new Date(), deleted_at_id: userId })
                     .where('grupo_id IN (:...grupoIds)', { grupoIds })
+                    .andWhere('deleted_at IS NULL')
                     .execute();
 
                 await manager.getRepository(Grupos).update(
@@ -841,7 +854,9 @@ export class AnioLectivoService {
                 );
             }
 
-            await manager.getRepository(AnioLectivoCorte).delete({ anioLectivoId: id });
+            // Las relaciones anio-corte y los periodos lectivos se conservan para no
+            // reescribir la configuracion del anio; solo se desactivan las
+            // calendarizaciones vigentes.
             await manager.getRepository(AnioLectivoCalendarizacion).update(
                 { anioLectivoId: id, delete_at: null },
                 { isActive: false, delete_at: new Date(), deleted_at_id: userId },

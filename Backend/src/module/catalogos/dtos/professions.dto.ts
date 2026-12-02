@@ -10,7 +10,11 @@ export class ProfessionsDto{
     @IsString()
     @MaxLength(100)
     readonly profession: string
-    //ESTOY TRABAJANDO EN ESTO
+
+    // Nivel académico asociado (FK a catalogos.academic_level.id)
+    @IsOptional()
+    @IsNumber()
+    readonly academic_level_id?: number | null;
 
     @IsOptional()
     @IsNumber()

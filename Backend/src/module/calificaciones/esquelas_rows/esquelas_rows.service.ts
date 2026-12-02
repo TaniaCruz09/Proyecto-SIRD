@@ -9,7 +9,21 @@ import { AnioLectivoCalendarizacion } from 'src/module/catalogos/entities/anioLe
 import { NotaCualitativaService } from '../nota-cualitativa/nota-cualitativa.service';
 import { PromediosService } from '../promedios/promedios.service';
 import { nombreCorte } from '../cortes/corte-secuencia';
+import { GrupoAsignaturaConEstudiantes } from 'src/module/organizacionEscolar/entities/grupo-asignatura-con-estudiantes.entity';
 import * as moment from 'moment-timezone';
+
+/**
+ * Nota del expediente del estudiante con el contexto academico ya resuelto.
+ * `enGrupoActual` es false cuando la nota quedo archivada en el acta de un grupo
+ * distinto al que el estudiante cursa HOY en ese mismo anio lectivo (tipico tras
+ * un traslado de seccion donde la materia no se dicta en el grupo destino).
+ */
+export interface HistorialCalificacion extends EsquelaRow {
+    anioLectivo: number | null;
+    grupoId: number | null;
+    grupoNombre: string;
+    enGrupoActual: boolean;
+}
 
 @Injectable()
 export class EsquelaRowService {
@@ -354,6 +368,93 @@ export class EsquelaRowService {
             .andWhere('estudiante.id = :estudianteId', { estudianteId })
             .andWhere('anio.anio_lectivo = :anioLectivo', { anioLectivo })
             .getMany();
+    }
+
+    /**
+     * Expediente academico COMPLETO del estudiante: todas sus notas, de todos los
+     * anios, sin depender de que siga matriculado (a diferencia del historial por
+     * anio, que se quedaba corto cuando se promovia o retiraba al estudiante).
+     */
+    async findHistorialByEstudiante(estudianteId: number): Promise<HistorialCalificacion[]> {
+        const filas = await this.calificacionRepo
+            .createQueryBuilder('row')
+            .leftJoinAndSelect('row.estudiante', 'estudiante')
+            .leftJoinAndSelect('row.asignatura', 'asignatura')
+            .leftJoinAndSelect('row.notaCualitativa', 'notaCualitativa')
+            .leftJoinAndSelect('row.corte', 'corte')
+            .leftJoinAndSelect('row.esquelaHead', 'head')
+            .leftJoinAndSelect('head.grupo_asignatura', 'grupo')
+            .leftJoinAndSelect('grupo.grado', 'grado')
+            .leftJoinAndSelect('grupo.seccion', 'seccion')
+            .leftJoinAndSelect('grupo.organizacionEscolar', 'org')
+            .leftJoinAndSelect('org.anio_lectivo', 'anio')
+            .where('row.deleted_at IS NULL')
+            .andWhere('estudiante.id = :estudianteId', { estudianteId })
+            .orderBy('anio.anio_lectivo', 'DESC')
+            .addOrderBy('grupo.id', 'ASC')
+            .addOrderBy('asignatura.id', 'ASC')
+            .addOrderBy('corte.id', 'ASC')
+            .getMany();
+
+        // Matricula vigente agrupada por anio lectivo: permite decidir, para cada
+        // nota, si su grupo/asignatura corresponde a lo que el estudiante cursa hoy.
+        const vinculos = await this.calificacionRepo.manager
+            .getRepository(GrupoAsignaturaConEstudiantes)
+            .createQueryBuilder('gace')
+            .innerJoin('gace.estudiante', 'estudiante')
+            .innerJoin('gace.grupoAsignaturaDocente', 'gad')
+            .innerJoin('gad.grupo', 'grupo')
+            .innerJoin('gad.asignatura', 'asignatura')
+            .innerJoin('grupo.organizacionEscolar', 'org')
+            .innerJoin('org.anio_lectivo', 'anio')
+            .select('grupo.id', 'grupo_id')
+            .addSelect('asignatura.id', 'asignatura_id')
+            .addSelect('anio.anio_lectivo', 'anio_lectivo')
+            .where('estudiante.id = :estudianteId', { estudianteId })
+            .andWhere('gace.deleted_at IS NULL')
+            .andWhere('gace.activo = true')
+            .andWhere('gad.deleted_at IS NULL')
+            .getRawMany<{ grupo_id: number; asignatura_id: number; anio_lectivo: number }>();
+
+        const contextoPorAnio = new Map<number, { grupos: Set<number>; asignaturas: Set<number> }>();
+        for (const vinculo of vinculos) {
+            const anio = Number(vinculo.anio_lectivo);
+            if (!Number.isFinite(anio)) continue;
+            if (!contextoPorAnio.has(anio)) {
+                contextoPorAnio.set(anio, { grupos: new Set(), asignaturas: new Set() });
+            }
+            const contexto = contextoPorAnio.get(anio)!;
+            contexto.grupos.add(Number(vinculo.grupo_id));
+            contexto.asignaturas.add(Number(vinculo.asignatura_id));
+        }
+
+        return filas.map((fila) => {
+            const grupo = fila.esquelaHead?.grupo_asignatura ?? null;
+            const anio = grupo?.organizacionEscolar?.anio_lectivo?.anio_lectivo ?? null;
+            const grado = grupo?.grado?.grades ?? '';
+            const seccion = grupo?.seccion?.seccion ?? '';
+            const grupoNombre = (grado || seccion)
+                ? `${grado} - ${seccion}`.replace(/^ - | - $/g, '').trim()
+                : grupo?.id
+                    ? `Grupo #${grupo.id}`
+                    : 'Sin grupo';
+
+            const contexto = anio != null ? contextoPorAnio.get(Number(anio)) : undefined;
+
+            // Sin matricula vigente en ese anio (anio cerrado o estudiante retirado)
+            // no hay nada que comparar: la nota queda como parte del historial normal.
+            const enGrupoActual = contexto && grupo?.id && fila.asignatura?.id
+                ? contexto.grupos.has(Number(grupo.id)) && contexto.asignaturas.has(Number(fila.asignatura.id))
+                : true;
+
+            return {
+                ...fila,
+                anioLectivo: anio != null ? Number(anio) : null,
+                grupoId: grupo?.id ?? null,
+                grupoNombre,
+                enGrupoActual,
+            };
+        });
     }
 
     async update(id: number, payload: UpdateCalificacioneDto): Promise<EsquelaRow> {

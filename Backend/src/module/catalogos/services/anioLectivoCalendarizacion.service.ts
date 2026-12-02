@@ -141,6 +141,9 @@ export class AnioLectivoCalendarizacionService {
 
     const existingRows = corteIds.length > 0
       ? await this.anioLectivoCalendarizacionRepository.find({
+          // withDeleted evita violar el indice unico (anio, modalidad, corte)
+          // al reactivar una calendarizacion previamente desactivada.
+          withDeleted: true,
           where: { anioLectivoId, modalidadId, corteId: In(corteIds) },
         })
       : [];

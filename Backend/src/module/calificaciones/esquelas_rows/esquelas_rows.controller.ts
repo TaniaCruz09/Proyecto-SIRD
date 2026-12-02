@@ -42,6 +42,18 @@ export class EsquelaRowController {
         return data;
     }
 
+    @Get('estudiante/:estudianteId/historial')
+    async findHistorialByEstudiante(
+        @Param('estudianteId', ParseIntPipe) estudianteId: number
+    ) {
+        const calificaciones = await this.EsquelaRowService.findHistorialByEstudiante(estudianteId);
+
+        return {
+            data: calificaciones,
+            message: 'Historial de calificaciones encontrado correctamente',
+        };
+    }
+
     @Get('estudiante/:estudianteId/anio/:anioLectivo')
     async findByEstudianteAndYear(
         @Param('estudianteId', ParseIntPipe) estudianteId: number,

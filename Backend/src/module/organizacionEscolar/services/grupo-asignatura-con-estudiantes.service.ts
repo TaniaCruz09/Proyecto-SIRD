@@ -239,6 +239,16 @@ export class GrupoAsignaturaConEstudiantesService {
                 throw new Error('Los grupos deben ser del mismo grado');
             }
 
+            // Resumen de lo ocurrido con las notas para poder informarlo al usuario:
+            // no todas las notas se trasladan, las de materias que no se dictan en el
+            // grupo destino se quedan archivadas en el acta del grupo anterior.
+            const resumen = {
+                notasMovidas: 0,
+                notasEnGrupoAnterior: 0,
+                esquelaDestinoCreada: false,
+                advertencia: null as string | null,
+            };
+
             const resultado = await this.grupoConEstudianteRepo.manager.transaction(async (manager) => {
                 const grupoAsignaturasDestino = await manager
                     .getRepository(GrupoAsignaturaDocente)
@@ -282,33 +292,56 @@ export class GrupoAsignaturaConEstudiantesService {
                     where: { grupo_asignatura: { id: grupoOrigenId } },
                 });
 
-                if (esquelaHeadOrigen) {
-                    let esquelaHeadDestino = await manager.getRepository(EsquelaHeadEntity).findOne({
-                        where: { grupo_asignatura: { id: grupoDestinoId } },
-                    });
+                if (!esquelaHeadOrigen) {
+                    // El grupo origen nunca tuvo acta: el estudiante se mueve pero no existe
+                    // registro previo de notas. Se informa en lugar de fallar en silencio.
+                    resumen.advertencia =
+                        'El grupo origen no tenia acta de calificaciones, por lo que no habia notas que trasladar.';
+                    return guardadas;
+                }
 
-                    if (!esquelaHeadDestino) {
-                        esquelaHeadDestino = await manager.getRepository(EsquelaHeadEntity).save({
-                            grupo_asignatura: { id: grupoDestinoId },
-                            user_create_id: 1,
-                        });
+                let esquelaHeadDestino = await manager.getRepository(EsquelaHeadEntity).findOne({
+                    where: { grupo_asignatura: { id: grupoDestinoId } },
+                });
+
+                if (!esquelaHeadDestino) {
+                    esquelaHeadDestino = await manager.getRepository(EsquelaHeadEntity).save({
+                        grupo_asignatura: { id: grupoDestinoId },
+                        user_create_id: 1,
+                    });
+                    resumen.esquelaDestinoCreada = true;
+                }
+
+                const calificacionesOrigen = await manager
+                    .getRepository(EsquelaRow)
+                    .createQueryBuilder('er')
+                    .leftJoinAndSelect('er.asignatura', 'asignatura')
+                    .where('er.estudiante = :estudianteId', { estudianteId })
+                    .andWhere('er.esquelaHead = :esquelaHeadId', { esquelaHeadId: esquelaHeadOrigen.id })
+                    .getMany();
+
+                const asignaturasDestino = new Set(
+                    grupoAsignaturasDestino
+                        .map((gad) => Number(gad.asignatura?.id))
+                        .filter((id) => Number.isFinite(id)),
+                );
+
+                for (const calif of calificacionesOrigen) {
+                    const asignaturaId = Number(calif.asignatura?.id);
+
+                    // Una fila sin asignatura no se puede clasificar: se deja intacta en el
+                    // acta origen en lugar de romper toda la transaccion.
+                    if (!Number.isFinite(asignaturaId)) {
+                        resumen.notasEnGrupoAnterior += 1;
+                        continue;
                     }
 
-                    const calificacionesOrigen = await manager
-                        .getRepository(EsquelaRow)
-                        .createQueryBuilder('er')
-                        .leftJoinAndSelect('er.asignatura', 'asignatura')
-                        .where('er.estudiante = :estudianteId', { estudianteId })
-                        .andWhere('er.esquelaHead = :esquelaHeadId', { esquelaHeadId: esquelaHeadOrigen.id })
-                        .getMany();
-
-                    const asignaturasDestino = grupoAsignaturasDestino.map((gad) => gad.asignatura.id);
-
-                    for (const calif of calificacionesOrigen) {
-                        if (asignaturasDestino.includes(calif.asignatura.id)) {
-                            calif.esquelaHead = esquelaHeadDestino;
-                            await manager.getRepository(EsquelaRow).save(calif);
-                        }
+                    if (asignaturasDestino.has(asignaturaId)) {
+                        calif.esquelaHead = esquelaHeadDestino;
+                        await manager.getRepository(EsquelaRow).save(calif);
+                        resumen.notasMovidas += 1;
+                    } else {
+                        resumen.notasEnGrupoAnterior += 1;
                     }
                 }
 
@@ -317,7 +350,8 @@ export class GrupoAsignaturaConEstudiantesService {
 
             return {
                 message: 'Estudiante movido exitosamente',
-                data: resultado
+                data: resultado,
+                resumen,
             };
     }
 

@@ -1,7 +1,8 @@
 import { User } from "src/module/auth/entities";
 import { Docentes } from "../../docentes/docentes.entity";
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
 import * as moment from "moment-timezone";
+import type { AcademicLevelEntity } from "./academiclevel.entity";
 
 
 @Entity({ schema: 'catalogos', name: 'professions' })
@@ -11,6 +12,17 @@ export class ProfessionsEntity {
 
     @Column({ name: 'profession', type: 'varchar', length: 100 })
     profession: string;
+
+    // Nivel académico al que pertenece la profesión (relación con catalogos.academic_level)
+    @Index('idx_professions_academic_level_id')
+    @Column({ name: 'academic_level_id', type: 'int4', nullable: true })
+    academic_level_id: number | null;
+
+    // Relación resuelta por nombre: evita un ciclo de imports entre
+    // professions.entity y academiclevel.entity (que arrastra docentes).
+    @ManyToOne("AcademicLevelEntity", { nullable: true, onDelete: "SET NULL" })
+    @JoinColumn({ name: "academic_level_id" })
+    academic_level: AcademicLevelEntity | null;
 
     @Column({ name: 'user_create_id', type: 'int4' ,nullable: true })  // Nuevo campo
     user_create_id: number;

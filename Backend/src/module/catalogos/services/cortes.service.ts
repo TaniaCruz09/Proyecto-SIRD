@@ -1,11 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Cortes } from '../entities/corte.entity';
 import { CreateCortesDto } from '../dtos/create-corte.dto';
 import { EsquelaRow } from '../../calificaciones/esquelas_rows/esquelas_rows.entity';
 import { AnioLectivoCorte } from '../entities/anioLectivoCorte.entity';
-import { AnioLectivoCalendarizacion } from '../entities/anioLectivoCalendarizacion.entity';
 import { PeriodoLectivoCorte } from '../entities/periodoLectivoCorte.entity';
 
 @Injectable()
@@ -13,8 +12,6 @@ export class CortesService {
   constructor(
     @InjectRepository(Cortes)
     private readonly corteRepository: Repository<Cortes>,
-    @InjectRepository(AnioLectivoCalendarizacion)
-    private readonly anioLectivoCalendarizacionRepository: Repository<AnioLectivoCalendarizacion>,
   ) { }
 
   async createcorte(payload: CreateCortesDto): Promise<Cortes> {
@@ -55,25 +52,33 @@ export class CortesService {
         throw new NotFoundException('Corte no encontrado');
       }
 
-      // Elimina las filas de calificaciones asociadas para evitar bloqueos por FK.
-      await manager
+      // El historial academico nunca se destruye. Si el corte ya tiene
+      // calificaciones registradas se bloquea el borrado en lugar de eliminarlas.
+      const totalCalificaciones = await manager
         .getRepository(EsquelaRow)
-        .createQueryBuilder()
-        .delete()
-        .from(EsquelaRow)
-        .where('corte_id = :id', { id })
-        .execute();
+        .createQueryBuilder('esquelaRow')
+        .where('esquelaRow.corte_id = :id', { id })
+        .getCount();
 
-      // Elimina la relacion con anio lectivo.
-      await manager.getRepository(AnioLectivoCorte).delete({ corteId: id });
+      const aniosAfectados = await manager
+        .getRepository(AnioLectivoCorte)
+        .count({ where: { corteId: id } });
 
-      // Elimina la relacion con periodos lectivos.
-      await manager.getRepository(PeriodoLectivoCorte).delete({ corteId: id });
+      const periodosAfectados = await manager
+        .getRepository(PeriodoLectivoCorte)
+        .count({ where: { corteId: id } });
 
-      await manager.getRepository(AnioLectivoCalendarizacion).update(
-        { corteId: id, delete_at: null },
-        { isActive: false, delete_at: new Date(), deleted_at_id: userId },
-      );
+      if (totalCalificaciones > 0) {
+        throw new ConflictException(
+          `No se puede eliminar el corte "${corte.corte}" porque tiene ${totalCalificaciones} calificacion(es) registrada(s) y forma parte de ${aniosAfectados} anio(s) lectivo y ${periodosAfectados} periodo(s). Las calificaciones son historial academico: no se borran ni se pasan a otro corte al eliminar este, por eso el corte se conserva.`,
+        );
+      }
+
+      // Sin calificaciones solo se retira del catalogo activo (borrado logico).
+      // Se conservan las relaciones con anios lectivos, periodos y calendarizaciones
+      // para no reescribir la historia de los anios lectivos ya guardados. Se dejan
+      // intactas las calendarizaciones para no bloquear la edicion de esquelas
+      // historicas que dependen de las fechas de este corte.
 
       corte.delete_at = new Date();
       corte.delete_at_id = userId;

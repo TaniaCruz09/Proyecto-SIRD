@@ -185,7 +185,7 @@ export class PromocionService {
     const ordenOrigen = grupoOrigen.ordenGrado;
     if (ordenOrigen === null) {
       throw new BadRequestException(
-        `El grado "${grupoOrigen.grado ?? 'sin grado'}" no tiene una secuencia configurada; no se puede calcular el grado siguiente.`,
+        `El grado "${grupoOrigen.grado ?? 'sin grado'}" no tiene una secuencia configurada, así que no se puede calcular el grado siguiente. Asígnala en Catálogo → Grados (1 para el primero, 2 para el siguiente, ...) y vuelve a intentar.`,
       );
     }
 
