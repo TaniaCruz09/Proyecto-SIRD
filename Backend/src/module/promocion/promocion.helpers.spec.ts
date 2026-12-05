@@ -6,7 +6,13 @@ import {
   resolverGradoSiguiente,
 } from './promocion.helpers';
 
-const grupo = (id: number, seccionId: number | null, seccion: string): GrupoResumen => ({
+const grupo = (
+  id: number,
+  seccionId: number | null,
+  seccion: string,
+  turno = 'matutino',
+  modalidad = 'Modalidad regular',
+): GrupoResumen => ({
   id,
   label: `${seccion}`,
   gradoId: 2,
@@ -14,8 +20,8 @@ const grupo = (id: number, seccionId: number | null, seccion: string): GrupoResu
   ordenGrado: 2,
   seccionId,
   seccion,
-  turno: 'matutino',
-  modalidad: 'Modalidad regular',
+  turno,
+  modalidad,
 });
 
 describe('promocion helpers', () => {
@@ -23,15 +29,58 @@ describe('promocion helpers', () => {
     const disponibles = [grupo(10, 1, 'A'), grupo(11, 2, 'B')];
 
     it('elige el grupo de la misma sección', () => {
-      expect(elegirGrupoSugerido(disponibles, 2)?.id).toBe(11);
+      expect(elegirGrupoSugerido(disponibles, { seccionId: 2 })?.id).toBe(11);
     });
 
     it('usa el primer grupo cuando no existe la misma sección', () => {
-      expect(elegirGrupoSugerido(disponibles, 3)?.id).toBe(10);
+      expect(elegirGrupoSugerido(disponibles, { seccionId: 3 })?.id).toBe(10);
     });
 
     it('no sugiere nada si no hay grupos disponibles', () => {
-      expect(elegirGrupoSugerido([], 1)).toBeNull();
+      expect(elegirGrupoSugerido([], { seccionId: 1 })).toBeNull();
+    });
+
+    it('prioriza la misma modalidad y turno sobre la misma sección', () => {
+      const destinos = [
+        grupo(20, 1, 'A', 'sabatino', 'Jóvenes y adultos'),
+        grupo(21, 2, 'B', 'matutino', 'Modalidad regular'),
+      ];
+
+      const sugerido = elegirGrupoSugerido(destinos, {
+        seccionId: 1,
+        turno: 'matutino',
+        modalidad: 'Modalidad regular',
+      });
+
+      expect(sugerido?.id).toBe(21);
+    });
+
+    it('prefiere misma modalidad, turno y sección cuando existe', () => {
+      const destinos = [
+        grupo(20, 1, 'A', 'matutino', 'Jóvenes y adultos'),
+        grupo(21, 1, 'A', 'matutino', 'Modalidad regular'),
+        grupo(22, 2, 'B', 'matutino', 'Modalidad regular'),
+      ];
+
+      const sugerido = elegirGrupoSugerido(destinos, {
+        seccionId: 1,
+        turno: 'matutino',
+        modalidad: 'Modalidad regular',
+      });
+
+      expect(sugerido?.id).toBe(21);
+    });
+
+    it('sugiere otra modalidad cuando no hay grupos de la misma', () => {
+      const destinos = [grupo(20, 1, 'A', 'sabatino', 'Jóvenes y adultos')];
+
+      const sugerido = elegirGrupoSugerido(destinos, {
+        seccionId: 1,
+        turno: 'matutino',
+        modalidad: 'Modalidad regular',
+      });
+
+      expect(sugerido?.id).toBe(20);
     });
   });
 

@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminWrite } from '../../../common/decorators/admin-write.decorator';
 import { AplicarPromocionDto } from '../dtos/aplicar-promocion.dto';
 import { ClonarEstructuraDto } from '../dtos/clonar-estructura.dto';
+import { CompletarGruposDto } from '../dtos/completar-grupos.dto';
 import { PromocionService } from '../services/promocion.service';
 
 @ApiTags('promoción')
@@ -55,6 +56,19 @@ export class PromocionController {
   })
   clonarEstructura(@Body() dto: ClonarEstructuraDto, @Req() req) {
     return this.promocionService.clonarEstructura(dto, req.user?.id);
+  }
+
+  @Post('completar-grupos')
+  @AdminWrite()
+  @ApiOperation({
+    summary:
+      'Crea los grupos del año activo que falten, iguales a los del año anterior',
+  })
+  completarGrupos(@Body() dto: CompletarGruposDto, @Req() req) {
+    return this.promocionService.completarGruposDelAnio(
+      dto.anioLectivoId,
+      req.user?.id,
+    );
   }
 
   @Post('aplicar')

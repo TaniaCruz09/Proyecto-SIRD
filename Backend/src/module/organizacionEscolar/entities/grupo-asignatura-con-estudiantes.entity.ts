@@ -2,10 +2,15 @@ import { StudentEntity } from 'src/module/createEstudents/students.entity';
 import { User } from '../../auth/entities/user.entity';
 import * as moment from 'moment-timezone';
 import { Grupos } from './grupos.entity';
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { GrupoAsignaturaDocente } from './GrupoAsignaturaDocente.entity';
 
 @Entity({ name: "grupo_asignatura_con_estudiantes", schema: 'organizacion_escolar' })
+@Index(
+  'uq_gace_gad_estudiante_activo',
+  ['grupoAsignaturaDocente', 'estudiante'],
+  { unique: true, where: '"deleted_at" IS NULL' },
+)
 export class GrupoAsignaturaConEstudiantes {
   @PrimaryGeneratedColumn({
     name: 'id',

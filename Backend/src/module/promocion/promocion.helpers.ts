@@ -1,17 +1,41 @@
 import { GrupoResumen } from './interfaces/promocion.interfaces';
 
 /**
- * Elige el grupo que se propone por defecto para un estudiante: el del grado
- * siguiente con la misma sección (Séptimo A -> Octavo A). Si no existe esa
- * sección, usa el primer grupo disponible; si no hay ninguno, no sugiere nada.
+ * Elige el grupo que se propone por defecto para un estudiante. Prioriza la
+ * misma organización escolar (modalidad + turno) y la misma sección, pero no
+ * restringe: si no existe un grupo de la misma modalidad, sugiere otro para que
+ * el cambio de modalidad siga siendo posible.
  */
 export const elegirGrupoSugerido = (
   gruposDisponibles: GrupoResumen[],
-  seccionId: number | null,
-): GrupoResumen | null =>
-  gruposDisponibles.find((grupo) => grupo.seccionId === seccionId) ??
-  gruposDisponibles[0] ??
-  null;
+  origen: {
+    seccionId: number | null
+    turno?: string | null
+    modalidad?: string | null
+  },
+): GrupoResumen | null => {
+  const normalizar = (valor?: string | null) =>
+    (valor ?? "").trim().toLocaleLowerCase()
+
+  const turno = normalizar(origen.turno)
+  const modalidad = normalizar(origen.modalidad)
+
+  const esMismaOrganizacion = (grupo: GrupoResumen) =>
+    normalizar(grupo.turno) === turno &&
+    normalizar(grupo.modalidad) === modalidad
+  const esMismaSeccion = (grupo: GrupoResumen) =>
+    grupo.seccionId === origen.seccionId
+
+  return (
+    gruposDisponibles.find(
+      (grupo) => esMismaOrganizacion(grupo) && esMismaSeccion(grupo),
+    ) ??
+    gruposDisponibles.find(esMismaOrganizacion) ??
+    gruposDisponibles.find(esMismaSeccion) ??
+    gruposDisponibles[0] ??
+    null
+  )
+};
 
 /** Grado del catálogo con su posición dentro de la secuencia académica. */
 export interface GradoConOrden {
@@ -39,8 +63,8 @@ export const indexarGradosPorOrden = <T extends GradoConOrden>(
 
 /**
  * Resuelve el grado siguiente en la secuencia académica (Séptimo -> Octavo).
- * Cuando no se puede resolver devuelve el motivo, para que quien llama reporte
- * el grupo como omitido en lugar de crearlo con el grado equivocado.
+ * Cuando no se puede resolver devuelve `null` junto al motivo; quien llama
+ * decide qué hacer (la clonación copia el grupo con su mismo grado).
  */
 export const resolverGradoSiguiente = <T extends GradoConOrden>(
   gradoOrigen: T,

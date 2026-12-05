@@ -11,9 +11,10 @@ export interface GrupoResumen {
   modalidad: string | null;
 }
 
-/** Grupo de origen con el total de estudiantes distintos inscritos. */
+/** Grupo de origen con el total de estudiantes y cuántos siguen pendientes. */
 export interface GrupoConEstudiantes extends GrupoResumen {
   estudiantes: number;
+  pendientes: number;
 }
 
 export interface AnioLectivoResumen {
@@ -60,6 +61,15 @@ export interface ResultadoClonado {
   cortesCopiados: number;
   gruposCreados: GrupoCreado[];
   gruposOmitidos: GrupoOmitido[];
+}
+
+/** Resultado de completar los grupos de un año lectivo existente. */
+export interface ResultadoCompletarGrupos {
+  anioLectivoId: number;
+  anioLectivo: number;
+  gruposCreados: GrupoCreado[];
+  gruposOmitidos: GrupoOmitido[];
+  gruposYaExistentes: number;
 }
 
 export interface DetallePromocion {

@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, IsNull, LessThan, Repository } from 'typeorm';
 
 import {
   AnioLectivo,
@@ -25,8 +25,6 @@ import { ClonarEstructuraDto } from '../dtos/clonar-estructura.dto';
 import {
   elegirGrupoSugerido,
   etiquetaGrupo,
-  indexarGradosPorOrden,
-  resolverGradoSiguiente,
 } from '../promocion.helpers';
 import {
   AnioLectivoResumen,
@@ -37,6 +35,7 @@ import {
   GrupoOmitido,
   GrupoResumen,
   ResultadoClonado,
+  ResultadoCompletarGrupos,
   ResultadoPromocion,
   SugerenciasPromocion,
 } from '../interfaces/promocion.interfaces';
@@ -71,8 +70,6 @@ export class PromocionService {
 
     @InjectRepository(AnioLectivoCalendarizacion)
     private readonly calendarizacionRepo: Repository<AnioLectivoCalendarizacion>,
-    @InjectRepository(GradesEntity)
-    private readonly gradoRepo: Repository<GradesEntity>,
 
     private readonly dataSource: DataSource,
   ) {}
@@ -166,15 +163,23 @@ export class PromocionService {
       // pasaron de año o quedaron como "no continúa"): no vuelve a ofrecerse.
       if (conteo.pendientes === 0) continue;
 
-      disponibles.push({ ...grupo, estudiantes: conteo.total });
+      disponibles.push({
+        ...grupo,
+        estudiantes: conteo.total,
+        pendientes: conteo.pendientes,
+      });
     }
 
     return disponibles;
   }
 
   /**
-   * Estudiantes del grupo de origen con el destino ya propuesto: el grupo del
-   * grado siguiente que tenga la misma sección (Séptimo A -> Octavo A).
+   * Estudiantes pendientes del grupo de origen con el destino ya propuesto: el
+   * grupo del grado siguiente que tenga la misma modalidad, turno y sección.
+   *
+   * Si el grado no tiene `orden` configurado no se puede calcular el grado
+   * siguiente, pero el grupo sí se puede mover a uno del mismo grado del año
+   * destino (repetir), así que se ofrecen esos grupos en lugar de fallar.
    */
   async obtenerSugerencias(
     grupoOrigenId: number,
@@ -190,33 +195,36 @@ export class PromocionService {
     }
 
     const ordenOrigen = grupoOrigen.ordenGrado;
-    if (ordenOrigen === null) {
-      throw new BadRequestException(
-        `El grado "${grupoOrigen.grado ?? 'sin grado'}" no tiene una secuencia configurada, así que no se puede calcular el grado siguiente. Asígnala en Catálogo → Grados (1 para el primero, 2 para el siguiente, ...) y vuelve a intentar.`,
-      );
-    }
 
     const [estudiantes, gruposDestino] = await Promise.all([
       this.listarEstudiantesDeGrupo(grupoOrigenId),
       this.cargarGrupos(anioDestinoId),
     ]);
 
-    const gruposDisponibles = gruposDestino.filter(
-      (grupo) => grupo.ordenGrado === ordenOrigen + 1,
-    );
-    const gruposRepeticion = gruposDestino.filter(
-      (grupo) => grupo.ordenGrado === ordenOrigen,
-    );
+    const gruposDisponibles =
+      ordenOrigen === null
+        ? []
+        : gruposDestino.filter((grupo) => grupo.ordenGrado === ordenOrigen + 1);
 
-    const sugerido = elegirGrupoSugerido(
-      gruposDisponibles,
-      grupoOrigen.seccionId,
-    );
+    const gruposRepeticion =
+      ordenOrigen === null
+        ? gruposDestino.filter(
+            (grupo) =>
+              grupo.gradoId !== null && grupo.gradoId === grupoOrigen.gradoId,
+          )
+        : gruposDestino.filter((grupo) => grupo.ordenGrado === ordenOrigen);
+
+    const sugerido =
+      elegirGrupoSugerido(gruposDisponibles, grupoOrigen) ??
+      (ordenOrigen === null
+        ? elegirGrupoSugerido(gruposRepeticion, grupoOrigen)
+        : null);
 
     return {
       grupoOrigen: {
         ...grupoOrigen,
         estudiantes: estudiantes.length,
+        pendientes: estudiantes.length,
       },
       anioDestino: {
         id: anioDestino.id,
@@ -248,6 +256,11 @@ export class PromocionService {
     });
     if (!origen) {
       throw new NotFoundException('El año lectivo de origen no existe');
+    }
+    if (!origen.isActive) {
+      throw new BadRequestException(
+        'Solo se puede clonar la estructura del año lectivo activo.',
+      );
     }
 
     const yaExiste = await this.anioRepo.findOne({
@@ -390,14 +403,10 @@ export class PromocionService {
         );
       }
 
-      // Secuencia académica global (catalogos.grades): cada grupo avanza al grado
-      // inmediatamente superior del catálogo; nunca se clona con el mismo grado.
-      // El catálogo de grados es único para todo el sistema, no por año lectivo.
-      const gradosSecuencia = await this.gradoRepo.find({
-        order: { orden: 'ASC' },
-      });
-      const gradosPorOrden = indexarGradosPorOrden(gradosSecuencia);
-
+      // Se copian exactamente los grupos del año origen: mismo grado, sección y
+      // organización. No se inventan grados ni secciones que el origen no tenga;
+      // la promoción luego mueve a los estudiantes al grupo del grado siguiente
+      // que ya exista en el año nuevo.
       const clavesCreadas = new Set<string>();
 
       const crearGrupo = async (
@@ -411,30 +420,13 @@ export class PromocionService {
         if (clavesCreadas.has(clave)) return;
         clavesCreadas.add(clave);
 
-        const nuevoGrupo = await manager.save(
-          manager.create(Grupos, {
-            grado,
-            seccion: grupoOrigen.seccion,
-            organizacionEscolar: organizacion,
-            docenteGuia: null,
-            user_create_id: userId,
-          }),
+        const nuevoGrupo = await this.crearGrupoClonado(
+          manager,
+          grupoOrigen,
+          grado,
+          organizacion,
+          userId,
         );
-
-        const materias = grupoOrigen.grupoAsignaturaDocente ?? [];
-        if (materias.length > 0) {
-          await manager.save(
-            materias.map((materia) =>
-              manager.create(GrupoAsignaturaDocente, {
-                grupo: nuevoGrupo,
-                asignatura: materia.asignatura,
-                docente: null,
-                activo: true,
-                user_update_id: userId,
-              }),
-            ),
-          );
-        }
 
         gruposCreados.push({
           id: nuevoGrupo.id,
@@ -477,23 +469,11 @@ export class PromocionService {
           continue;
         }
 
-        const gradoSiguiente = resolverGradoSiguiente(
-          grupo.grado,
-          gradosPorOrden,
-        );
-
-        if (!gradoSiguiente.grado) {
-          gruposOmitidos.push({
-            label,
-            motivo:
-              gradoSiguiente.motivo ??
-              'No se pudo determinar el grado siguiente del grupo',
-          });
-          continue;
-        }
-
-        await crearGrupo(grupo, gradoSiguiente.grado, organizacion);
+        // Mismo grado, misma sección y misma organización que el grupo origen.
+        await crearGrupo(grupo, grupo.grado, organizacion);
       }
+
+      await this.activarAnioClonado(manager, anio.id, userId);
 
       return anio.id;
     });
@@ -506,6 +486,169 @@ export class PromocionService {
       cortesCopiados: cortesDelAnio.size,
       gruposCreados,
       gruposOmitidos,
+    };
+  }
+
+  /**
+   * Completa los grupos de un año lectivo ya creado (normalmente el activo)
+   * tomando como base el año anterior: crea los grupos que falten con el mismo
+   * grado, sección y organización que los del año anterior, junto con sus
+   * materias. Es idempotente, así que se puede ejecutar varias veces sin
+   * duplicar grupos.
+   *
+   * Sirve para reparar años clonados antes de que se copiaran los grupos del
+   * mismo grado (los que necesitan los estudiantes que repiten).
+   */
+  async completarGruposDelAnio(
+    anioLectivoId: number,
+    userId?: number,
+  ): Promise<ResultadoCompletarGrupos> {
+    const anio = await this.anioRepo.findOne({
+      where: { id: anioLectivoId },
+    });
+    if (!anio) {
+      throw new NotFoundException('El año lectivo no existe');
+    }
+    if (!anio.isActive) {
+      throw new BadRequestException(
+        'Solo se pueden completar los grupos del año lectivo activo.',
+      );
+    }
+
+    const anioAnterior = await this.anioRepo.findOne({
+      where: {
+        anio_lectivo: LessThan(anio.anio_lectivo),
+        deleted_at: IsNull(),
+      },
+      order: { anio_lectivo: 'DESC' },
+    });
+    if (!anioAnterior) {
+      throw new BadRequestException(
+        'No hay un año lectivo anterior del cual copiar la estructura.',
+      );
+    }
+
+    const [organizaciones, gruposOrigen, gruposActuales] = await Promise.all([
+      this.orgRepo.find({
+        where: { anio_lectivo: { id: anio.id } },
+        relations: { turno: { modalidad: true } },
+      }),
+      this.grupoRepo
+        .createQueryBuilder('grupo')
+        .leftJoinAndSelect('grupo.grado', 'grado')
+        .leftJoinAndSelect('grupo.seccion', 'seccion')
+        .leftJoinAndSelect('grupo.organizacionEscolar', 'org')
+        .leftJoinAndSelect('org.turno', 'turno')
+        .leftJoinAndSelect('grupo.grupoAsignaturaDocente', 'asignacion')
+        .leftJoinAndSelect('asignacion.asignatura', 'asignatura')
+        .innerJoin('org.anio_lectivo', 'anio')
+        .where('anio.id = :anioAnteriorId', {
+          anioAnteriorId: anioAnterior.id,
+        })
+        .andWhere('grupo.deleted_at IS NULL')
+        .orderBy('grado.orden', 'ASC')
+        .addOrderBy('seccion.seccion', 'ASC')
+        .getMany(),
+      this.grupoRepo
+        .createQueryBuilder('grupo')
+        .innerJoinAndSelect('grupo.grado', 'grado')
+        .innerJoinAndSelect('grupo.seccion', 'seccion')
+        .innerJoinAndSelect('grupo.organizacionEscolar', 'org')
+        .innerJoin('org.anio_lectivo', 'anio')
+        .where('anio.id = :anioId', { anioId: anio.id })
+        .andWhere('grupo.deleted_at IS NULL')
+        .getMany(),
+    ]);
+
+    const organizacionPorTurno = new Map(
+      organizaciones.map((organizacion) => [
+        organizacion.turno?.id ?? 0,
+        organizacion,
+      ]),
+    );
+    const existentes = new Set(
+      gruposActuales.map(
+        (grupo) =>
+          `${grupo.organizacionEscolar?.id}-${grupo.grado?.id}-${grupo.seccion?.id}`,
+      ),
+    );
+
+    const gruposCreados: GrupoCreado[] = [];
+    const gruposOmitidos: GrupoOmitido[] = [];
+    let gruposYaExistentes = 0;
+
+    await this.dataSource.transaction(async (manager) => {
+      const crear = async (
+        origen: Grupos,
+        grado: GradesEntity,
+        organizacion: OrganizacionEscolar,
+      ) => {
+        const clave = `${organizacion.id}-${grado.id}-${origen.seccion?.id}`;
+        if (existentes.has(clave)) {
+          gruposYaExistentes += 1;
+          return;
+        }
+
+        existentes.add(clave);
+        const nuevo = await this.crearGrupoClonado(
+          manager,
+          origen,
+          grado,
+          organizacion,
+          userId,
+        );
+
+        gruposCreados.push({
+          id: nuevo.id,
+          label: etiquetaGrupo(
+            grado.grades,
+            origen.seccion?.seccion,
+            organizacion.turno?.turno,
+            organizacion.turno?.modalidad?.modalidad,
+          ),
+        });
+      };
+
+      for (const grupo of gruposOrigen) {
+        const label = etiquetaGrupo(
+          grupo.grado?.grades,
+          grupo.seccion?.seccion,
+          grupo.organizacionEscolar?.turno?.turno,
+          grupo.organizacionEscolar?.turno?.modalidad?.modalidad,
+        );
+
+        if (!grupo.grado || !grupo.seccion) {
+          gruposOmitidos.push({
+            label,
+            motivo: 'El grupo no tiene grado o sección asignados',
+          });
+          continue;
+        }
+
+        const organizacion =
+          organizacionPorTurno.get(
+            grupo.organizacionEscolar?.turno?.id ?? -1,
+          ) ??
+          (organizaciones.length === 1 ? organizaciones[0] : undefined);
+
+        if (!organizacion) {
+          gruposOmitidos.push({
+            label,
+            motivo: 'No se encontró la organización del turno en el año activo',
+          });
+          continue;
+        }
+
+        await crear(grupo, grupo.grado, organizacion);
+      }
+    });
+
+    return {
+      anioLectivoId: anio.id,
+      anioLectivo: anio.anio_lectivo,
+      gruposCreados,
+      gruposOmitidos,
+      gruposYaExistentes,
     };
   }
 
@@ -530,6 +673,11 @@ export class PromocionService {
     if (!anioDestino) {
       throw new NotFoundException('El año lectivo destino no existe');
     }
+    if (!anioDestino.isActive) {
+      throw new BadRequestException(
+        `El año lectivo destino ${anioDestino.anio_lectivo} no está activo.`,
+      );
+    }
 
     const estudiantesUnicos = new Set(
       dto.decisiones.map((decision) => decision.estudianteId),
@@ -537,6 +685,18 @@ export class PromocionService {
     if (estudiantesUnicos.size !== dto.decisiones.length) {
       throw new BadRequestException(
         'La lista de decisiones tiene estudiantes repetidos.',
+      );
+    }
+
+    // Solo se pueden promover estudiantes que realmente estén en el grupo de
+    // origen; sin esta validación cualquier id podría inscribirse en el destino.
+    const idsOrigen = await this.idsEstudiantesDeGrupo(grupoOrigen.id);
+    const ajenos = [...estudiantesUnicos].filter((id) => !idsOrigen.has(id));
+    if (ajenos.length > 0) {
+      throw new BadRequestException(
+        `Los estudiantes ${ajenos.join(
+          ', ',
+        )} no pertenecen al grupo de origen.`,
       );
     }
 
@@ -595,6 +755,7 @@ export class PromocionService {
             manager,
             decision.estudianteId,
             grupoOrigen.id,
+            userId,
           );
 
           estudiantesSinDestino += 1;
@@ -613,22 +774,6 @@ export class PromocionService {
           throw new NotFoundException(
             `El grupo destino ${decision.destinoGrupoId} no existe.`,
           );
-        }
-
-        const yaEnDestino = await this.inscripcionActiva(
-          manager,
-          decision.estudianteId,
-          grupo.id,
-        );
-        if (yaEnDestino) {
-          detalle.push({
-            estudianteId: decision.estudianteId,
-            nombre,
-            grupoDestinoId: grupo.id,
-            inscripcionesCreadas: 0,
-            omitido: 'Ya estaba inscrito en ese grupo',
-          });
-          continue;
         }
 
         const enOtroGrupo = await this.inscripcionEnOtroGrupoDelAnio(
@@ -651,25 +796,81 @@ export class PromocionService {
         }
 
         const materias = grupo.grupoAsignaturaDocente ?? [];
-
-        const nuevas = materias.map((asignacion) =>
-          manager.create(GrupoAsignaturaConEstudiantes, {
-            grupoAsignaturaDocente: asignacion,
-            estudiante,
-            activo: true,
-            user_create_id: userId,
-          }),
+        const existentes = await this.inscripcionesEnGrupo(
+          manager,
+          decision.estudianteId,
+          grupo.id,
+        );
+        const porAsignacion = new Map(
+          existentes.map((inscripcion) => [
+            inscripcion.grupoAsignaturaDocente.id,
+            inscripcion,
+          ]),
         );
 
-        await manager.save(nuevas);
+        // Ya inscrito y activo en todas las materias: no hay nada que hacer.
+        if (
+          materias.every((materia) => porAsignacion.get(materia.id)?.activo)
+        ) {
+          detalle.push({
+            estudianteId: decision.estudianteId,
+            nombre,
+            grupoDestinoId: grupo.id,
+            inscripcionesCreadas: 0,
+            omitido: 'Ya estaba inscrito en ese grupo',
+          });
+          continue;
+        }
+
+        // Reactiva las materias en las que estaba inactivo (por ejemplo, un
+        // retiro previo) y crea solo las que faltan, sin duplicar filas.
+        const idsMaterias = new Set(materias.map((materia) => materia.id));
+        const reactivadas = existentes.filter(
+          (inscripcion) =>
+            !inscripcion.activo &&
+            idsMaterias.has(inscripcion.grupoAsignaturaDocente.id),
+        );
+        const faltantes = materias.filter(
+          (materia) => !porAsignacion.has(materia.id),
+        );
+
+        if (reactivadas.length > 0) {
+          const cambios: Partial<GrupoAsignaturaConEstudiantes> = {
+            activo: true,
+          };
+          if (userId !== undefined) cambios.user_update_id = userId;
+
+          await manager
+            .createQueryBuilder()
+            .update(GrupoAsignaturaConEstudiantes)
+            .set(cambios)
+            .whereInIds(reactivadas.map((inscripcion) => inscripcion.id))
+            .execute();
+        }
+
+        if (faltantes.length > 0) {
+          const nuevas = faltantes.map((asignacion) =>
+            manager.create(GrupoAsignaturaConEstudiantes, {
+              grupoAsignaturaDocente: asignacion,
+              estudiante,
+              activo: true,
+              user_create_id: userId,
+            }),
+          );
+
+          await manager.save(nuevas);
+        }
+
+        const inscripcionesCreadasEstudiante =
+          reactivadas.length + faltantes.length;
 
         estudiantesPromovidos += 1;
-        inscripcionesCreadas += nuevas.length;
+        inscripcionesCreadas += inscripcionesCreadasEstudiante;
         detalle.push({
           estudianteId: decision.estudianteId,
           nombre,
           grupoDestinoId: grupo.id,
-          inscripcionesCreadas: nuevas.length,
+          inscripcionesCreadas: inscripcionesCreadasEstudiante,
         });
       }
 
@@ -719,7 +920,7 @@ export class PromocionService {
       throw new NotFoundException('El grupo no existe');
     }
 
-    return { ...this.aResumen(grupo), estudiantes: 0 };
+    return { ...this.aResumen(grupo), estudiantes: 0, pendientes: 0 };
   }
 
   /** Grupos destino con sus materias, indexados por id. */
@@ -740,15 +941,42 @@ export class PromocionService {
     return new Map(grupos.map((grupo) => [grupo.id, grupo]));
   }
 
-  /** Estudiantes distintos de un grupo, ordenados por nombre. */
+  /**
+   * Estudiantes pendientes del grupo, ordenados por nombre.
+   *
+   * Pendiente = su inscripción en el grupo sigue activa y todavía no tiene
+   * inscripción en un año lectivo posterior (es decir, no fue promovido ni
+   * marcado como "no continúa"). Es el mismo criterio que usa `listarGrupos`,
+   * así las sugerencias nunca incluyen estudiantes ya resueltos.
+   */
   private async listarEstudiantesDeGrupo(grupoId: number) {
     const filas = await this.inscripcionRepo
       .createQueryBuilder('inscripcion')
       .innerJoinAndSelect('inscripcion.estudiante', 'estudiante')
       .innerJoin('inscripcion.grupoAsignaturaDocente', 'asignacion')
       .innerJoin('asignacion.grupo', 'grupo')
+      .innerJoin('grupo.organizacionEscolar', 'org')
+      .innerJoin('org.anio_lectivo', 'anioOrigen')
       .where('grupo.id = :grupoId', { grupoId })
       .andWhere('inscripcion.deleted_at IS NULL')
+      .andWhere('inscripcion.activo = true')
+      .andWhere(
+        `NOT EXISTS (
+        SELECT 1
+          FROM organizacion_escolar.grupo_asignatura_con_estudiantes otra
+          JOIN organizacion_escolar.grupo_asignatura_docente gad2
+            ON gad2.id = otra."grupoAsignaturaDocenteId"
+          JOIN organizacion_escolar.grupos g2
+            ON g2.id = gad2.grupo_id
+          JOIN organizacion_escolar."organizacionEscolar" o2
+            ON o2.id = g2."organizacionEscolarId"
+          JOIN catalogos."anioLectivo" a2
+            ON a2.id = o2."anioLectivo_id"
+         WHERE otra."estudianteId" = inscripcion."estudianteId"
+           AND otra.deleted_at IS NULL
+           AND a2.anio_lectivo > "anioOrigen"."anio_lectivo"
+      )`,
+      )
       .orderBy('estudiante.nombres', 'ASC')
       .addOrderBy('estudiante.apellidos', 'ASC')
       .getMany();
@@ -772,19 +1000,36 @@ export class PromocionService {
     return [...estudiantes.values()];
   }
 
-  private async inscripcionActiva(
+  /** Inscripciones vigentes del estudiante dentro de un grupo destino. */
+  private async inscripcionesEnGrupo(
     manager: DataSource['manager'],
     estudianteId: number,
     grupoId: number,
   ) {
     return manager
       .createQueryBuilder(GrupoAsignaturaConEstudiantes, 'inscripcion')
-      .innerJoin('inscripcion.grupoAsignaturaDocente', 'asignacion')
+      .innerJoinAndSelect('inscripcion.grupoAsignaturaDocente', 'asignacion')
       .innerJoin('asignacion.grupo', 'grupo')
       .where('inscripcion.estudiante = :estudianteId', { estudianteId })
       .andWhere('grupo.id = :grupoId', { grupoId })
       .andWhere('inscripcion.deleted_at IS NULL')
-      .getOne();
+      .getMany();
+  }
+
+  /** Ids de los estudiantes con inscripción vigente en el grupo de origen. */
+  private async idsEstudiantesDeGrupo(grupoId: number): Promise<Set<number>> {
+    const filas = await this.inscripcionRepo
+      .createQueryBuilder('inscripcion')
+      .innerJoin('inscripcion.estudiante', 'estudiante')
+      .innerJoin('inscripcion.grupoAsignaturaDocente', 'asignacion')
+      .innerJoin('asignacion.grupo', 'grupo')
+      .select('estudiante.id', 'estudianteId')
+      .distinct(true)
+      .where('grupo.id = :grupoId', { grupoId })
+      .andWhere('inscripcion.deleted_at IS NULL')
+      .getRawMany<{ estudianteId: number }>();
+
+    return new Set(filas.map((fila) => Number(fila.estudianteId)));
   }
 
   /** Marca como inactivas las inscripciones del estudiante dentro de un grupo. */
@@ -792,6 +1037,7 @@ export class PromocionService {
     manager: DataSource['manager'],
     estudianteId: number,
     grupoId: number,
+    userId?: number,
   ): Promise<void> {
     const filas = await manager
       .createQueryBuilder(GrupoAsignaturaConEstudiantes, 'inscripcion')
@@ -804,10 +1050,13 @@ export class PromocionService {
 
     if (filas.length === 0) return;
 
+    const cambios: Partial<GrupoAsignaturaConEstudiantes> = { activo: false };
+    if (userId !== undefined) cambios.user_update_id = userId;
+
     await manager
       .createQueryBuilder()
       .update(GrupoAsignaturaConEstudiantes)
-      .set({ activo: false })
+      .set(cambios)
       .whereInIds(filas.map((fila) => fila.id))
       .execute();
   }
@@ -827,6 +1076,7 @@ export class PromocionService {
       .andWhere('org.anio_lectivo = :anioLectivoId', { anioLectivoId })
       .andWhere('grupo.id != :grupoId', { grupoId })
       .andWhere('inscripcion.deleted_at IS NULL')
+      .andWhere('inscripcion.activo = true')
       .getOne();
   }
 
@@ -834,7 +1084,8 @@ export class PromocionService {
     const grado = grupo.grado?.grades ?? null;
     const seccion = grupo.seccion?.seccion ?? null;
     const turno = grupo.organizacionEscolar?.turno?.turno ?? null;
-    const modalidad = grupo.organizacionEscolar?.turno?.modalidad?.modalidad ?? null;
+    const modalidad =
+      grupo.organizacionEscolar?.turno?.modalidad?.modalidad ?? null;
 
     return {
       id: grupo.id,
@@ -847,5 +1098,73 @@ export class PromocionService {
       turno,
       modalidad,
     };
+  }
+
+  /** Crea un grupo en el año nuevo copiando las materias del grupo origen. */
+  private async crearGrupoClonado(
+    manager: DataSource['manager'],
+    origen: Grupos,
+    grado: GradesEntity,
+    organizacion: OrganizacionEscolar,
+    userId?: number,
+  ): Promise<Grupos> {
+    const nuevoGrupo = await manager.save(
+      manager.create(Grupos, {
+        grado,
+        seccion: origen.seccion,
+        organizacionEscolar: organizacion,
+        docenteGuia: null,
+        user_create_id: userId,
+      }),
+    );
+
+    const materias = origen.grupoAsignaturaDocente ?? [];
+    if (materias.length > 0) {
+      await manager.save(
+        materias.map((materia) =>
+          manager.create(GrupoAsignaturaDocente, {
+            grupo: nuevoGrupo,
+            asignatura: materia.asignatura,
+            docente: null,
+            activo: true,
+            user_update_id: userId,
+          }),
+        ),
+      );
+    }
+
+    return nuevoGrupo;
+  }
+
+  /** Activa el año recién clonado y desactiva los demás dentro de la transacción. */
+  private async activarAnioClonado(
+    manager: DataSource['manager'],
+    anioClonadoId: number,
+    userId?: number,
+  ): Promise<void> {
+    const anios = await manager.find(AnioLectivo, {
+      order: { anio_lectivo: 'DESC', id: 'DESC' },
+    });
+    const anioClonado = anios.find((anio) => anio.id === anioClonadoId);
+
+    if (!anioClonado) {
+      throw new NotFoundException(
+        'No se encontró el año lectivo recién clonado.',
+      );
+    }
+
+    const cambios = anios.filter(
+      (anio) => anio.isActive !== (anio.id === anioClonadoId),
+    );
+    for (const anio of cambios) {
+      anio.isActive = anio.id === anioClonadoId;
+      if (userId !== undefined) {
+        anio.user_update_id = userId;
+      }
+    }
+
+    if (cambios.length > 0) {
+      await manager.save(cambios);
+    }
   }
 }

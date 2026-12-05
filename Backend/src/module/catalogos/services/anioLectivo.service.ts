@@ -19,6 +19,7 @@ import {
     PlanPeriodos,
     validarPlanExplicito,
 } from './anioLectivo-periodos.helper';
+import { calcularCambiosAnioActivo } from './anioLectivo-activo.helper';
 
 @Injectable()
 export class AnioLectivoService {
@@ -79,28 +80,21 @@ export class AnioLectivoService {
             order: { anio_lectivo: 'DESC', id: 'DESC' },
         });
 
-        if (aniosLectivos.length === 0) {
+        const cambios = calcularCambiosAnioActivo(aniosLectivos);
+
+        if (cambios.length === 0) {
             return;
         }
 
-        const highestAnioLectivoId = aniosLectivos[0].id;
         const now = new Date();
-        const rowsToUpdate = aniosLectivos.filter((anioLectivo) => {
-            const shouldBeActive = anioLectivo.id === highestAnioLectivoId;
-            return anioLectivo.isActive !== shouldBeActive;
-        });
 
-        if (rowsToUpdate.length === 0) {
-            return;
+        for (const { anio, isActive } of cambios) {
+            anio.isActive = isActive;
+            anio.update_at = now;
+            anio.user_update_id = userId ?? anio.user_update_id;
         }
 
-        for (const anioLectivo of rowsToUpdate) {
-            anioLectivo.isActive = anioLectivo.id === highestAnioLectivoId;
-            anioLectivo.update_at = now;
-            anioLectivo.user_update_id = userId ?? anioLectivo.user_update_id;
-        }
-
-        await this.anioLectivoRepo.save(rowsToUpdate);
+        await this.anioLectivoRepo.save(cambios.map(({ anio }) => anio));
     }
 
     private buildAnioLectivoQuery(includePeriodos: boolean) {
@@ -822,14 +816,20 @@ export class AnioLectivoService {
                 if (gadIds.length > 0) {
                     // Borrado logico: las matriculas y las notas historicas deben
                     // poder recuperarse si el anio lectivo se restaura.
+                    //
+                    // La relacion se filtra por su propiedad (grupoAsignaturaDocente)
+                    // y no por el nombre de columna: el FK real es camelCase
+                    // ("grupoAsignaturaDocenteId"). Escribirlo en snake_case hacia
+                    // fallar el DELETE con "column ... does not exist".
                     await manager
                         .getRepository(GrupoAsignaturaConEstudiantes)
-                        .createQueryBuilder()
-                        .update()
-                        .set({ deleted_at: new Date(), deleted_at_id: userId })
-                        .where('grupo_asignatura_docente_id IN (:...gadIds)', { gadIds })
-                        .andWhere('deleted_at IS NULL')
-                        .execute();
+                        .update(
+                            {
+                                grupoAsignaturaDocente: In(gadIds),
+                                deleted_at: IsNull(),
+                            },
+                            { deleted_at: new Date(), deleted_at_id: userId },
+                        );
                 }
 
                 await manager
