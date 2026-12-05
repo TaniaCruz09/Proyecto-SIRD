@@ -19,6 +19,7 @@ export interface GrupoResumen {
 
 export interface GrupoConEstudiantes extends GrupoResumen {
   estudiantes: number
+  pendientes: number
 }
 
 /** Grupo con el año lectivo al que pertenece, usado en la pantalla de promoción. */

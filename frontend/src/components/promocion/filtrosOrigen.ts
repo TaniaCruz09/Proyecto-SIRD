@@ -1,4 +1,8 @@
-import type { GrupoConAnio, GrupoResumen } from "@/interfaces/promocionInterface"
+import type {
+  AnioLectivoResumen,
+  GrupoConAnio,
+  GrupoResumen,
+} from "@/interfaces/promocionInterface"
 
 /** Filtros opcionales para acotar los grupos de origen en la promoción. */
 export interface FiltrosGrupoOrigen {
@@ -16,6 +20,47 @@ export interface OpcionGrado {
   id: number
   grado: string
   orden: number
+}
+
+/** Datos mínimos de un año lectivo para resolver el origen de la promoción. */
+export type AnioParaOrigen = Pick<
+  AnioLectivoResumen,
+  "id" | "anioLectivo" | "isActive"
+>
+
+/**
+ * Año de origen de la promoción: el inmediatamente anterior al año lectivo
+ * activo, es decir, el año que se está cerrando.
+ *
+ * Devuelve `null` cuando no hay año activo o cuando el activo es el más antiguo
+ * registrado (no existe un año previo del cual promover).
+ */
+export function resolverAnioOrigen(
+  anios: AnioParaOrigen[],
+): AnioParaOrigen | null {
+  const activo = anios.find((anio) => anio.isActive)
+  if (!activo) return null
+
+  let anterior: AnioParaOrigen | null = null
+  for (const anio of anios) {
+    if (anio.anioLectivo >= activo.anioLectivo) continue
+    if (!anterior || anio.anioLectivo > anterior.anioLectivo) anterior = anio
+  }
+
+  return anterior
+}
+
+/**
+ * Año de destino de la promoción: el año lectivo activo, es decir, el año que
+ * está abierto y es el único donde tiene sentido inscribir a los estudiantes.
+ *
+ * Devuelve `null` cuando no hay ningún año activo; en ese caso la tarjeta deja
+ * elegir el destino a mano (excluyendo el año de origen).
+ */
+export function resolverAnioDestino<T extends AnioParaOrigen>(
+  anios: T[],
+): T | null {
+  return anios.find((anio) => anio.isActive) ?? null
 }
 
 /** Etiqueta de la organización escolar (turno + modalidad) del grupo. */

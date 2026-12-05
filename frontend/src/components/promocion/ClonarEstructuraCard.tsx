@@ -28,7 +28,6 @@ export function ClonarEstructuraCard({
   anios,
   onClonado,
 }: ClonarEstructuraCardProps) {
-  const [anioOrigenId, setAnioOrigenId] = useState<number | null>(null)
   const [anioNuevo, setAnioNuevo] = useState<number>(
     new Date().getFullYear() + 1,
   )
@@ -36,6 +35,11 @@ export function ClonarEstructuraCard({
   const [error, setError] = useState<string | null>(null)
   const [resultado, setResultado] = useState<ResultadoClonado | null>(null)
   const anioInicializado = useRef(false)
+
+  const anioOrigen = useMemo(
+    () => anios.find((anio) => anio.isActive) ?? null,
+    [anios],
+  )
 
   const anioSugerido = useMemo(() => {
     const mayor = anios.reduce(
@@ -45,12 +49,6 @@ export function ClonarEstructuraCard({
     return mayor > 0 ? mayor + 1 : new Date().getFullYear() + 1
   }, [anios])
 
-  useEffect(() => {
-    if (anioOrigenId !== null || anios.length === 0) return
-    const activo = anios.find((anio) => anio.isActive) ?? anios[0]
-    setAnioOrigenId(activo.id)
-  }, [anios, anioOrigenId])
-
   // Solo la primera vez: sugiere el año siguiente al más reciente.
   useEffect(() => {
     if (anioInicializado.current || anios.length === 0) return
@@ -59,14 +57,14 @@ export function ClonarEstructuraCard({
   }, [anios, anioSugerido])
 
   const clonar = async () => {
-    if (!anioOrigenId) return
+    if (!anioOrigen) return
 
     setGuardando(true)
     setError(null)
     setResultado(null)
 
     try {
-      const respuesta = await clonarEstructura(anioOrigenId, anioNuevo)
+      const respuesta = await clonarEstructura(anioOrigen.id, anioNuevo)
       setResultado(respuesta)
       onClonado()
     } catch (e) {
@@ -87,9 +85,9 @@ export function ClonarEstructuraCard({
         </CardTitle>
         <p className="text-sm text-slate-500">
           Copia la organización, las materias, la periodización y los cortes del
-          año anterior. Cada grupo avanza al grado siguiente (Séptimo A → Octavo
-          A); los grupos del último grado no se copian. Los docentes se asignan
-          después.
+          año anterior, con exactamente los mismos grupos (mismo grado, sección y
+          organización). No se crean grados ni secciones que el año anterior no
+          tenga. Los docentes se asignan después.
         </p>
       </CardHeader>
 
@@ -103,18 +101,20 @@ export function ClonarEstructuraCard({
               Año de origen
             </label>
             <select
+              key={anioOrigen?.id ?? "sin-anio-activo"}
               id="anio-origen"
               className={claseSelect}
-              value={anioOrigenId ?? ""}
-              onChange={(e) => setAnioOrigenId(Number(e.target.value))}
+              defaultValue={anioOrigen?.id ?? ""}
+              disabled={!anioOrigen || guardando}
             >
-              <option value="">Selecciona un año</option>
-              {anios.map((anio) => (
-                <option key={anio.id} value={anio.id}>
-                  {anio.anioLectivo} · {anio.grupos} grupo(s)
-                  {anio.isActive ? " · activo" : ""}
+              {anioOrigen ? (
+                <option value={anioOrigen.id}>
+                  {anioOrigen.anioLectivo} · {anioOrigen.grupos} grupo(s) ·
+                  activo
                 </option>
-              ))}
+              ) : (
+                <option value="">No hay un año lectivo activo</option>
+              )}
             </select>
           </div>
 
@@ -140,7 +140,7 @@ export function ClonarEstructuraCard({
         <Button
           type="button"
           onClick={clonar}
-          disabled={guardando || !anioOrigenId}
+          disabled={guardando || !anioOrigen}
           className="gap-2 bg-green-600 hover:bg-green-700"
         >
           {guardando ? (
@@ -197,6 +197,7 @@ export function ClonarEstructuraCard({
             )}
           </div>
         )}
+
       </CardContent>
     </Card>
   )

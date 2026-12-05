@@ -3,7 +3,27 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { CheckCircle2, Loader2, PencilLine, Users } from "lucide-react"
+import {
+  CheckCircle2,
+  Loader2,
+  PencilLine,
+  TriangleAlert,
+  Users,
+} from "lucide-react"
+
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  colorModalidad,
+  etiquetaModalidad,
+} from "@/components/promocion/colorModalidad"
 
 import {
   aplicarPromocion,
@@ -13,6 +33,7 @@ import {
   AnioLectivoResumen,
   DecisionPromocion,
   GrupoConAnio,
+  GrupoResumen,
   ResultadoPromocion,
   SugerenciasPromocion,
 } from "@/interfaces/promocionInterface"
@@ -22,6 +43,8 @@ import {
   opcionesAnio,
   opcionesGrado,
   opcionesOrganizacion,
+  resolverAnioDestino,
+  resolverAnioOrigen,
 } from "@/components/promocion/filtrosOrigen"
 
 interface PromocionEstudiantesCardProps {
@@ -35,6 +58,77 @@ const claseSelect =
 
 /** '' significa "no continúa": el estudiante no se inscribe en el año destino. */
 type Decisiones = Record<number, string>
+
+/** Radix no admite opciones con valor vacío; este es el valor de "sin destino". */
+const SIN_DESTINO = "__sin__"
+
+/** Opción inicial del selector de grupo de origen (ningún grupo elegido). */
+const SIN_GRUPO = "__grupo__"
+
+function PuntoModalidad({ modalidad }: { modalidad?: string | null }) {
+  const color = colorModalidad(modalidad)
+  return (
+    <span
+      aria-hidden
+      className="h-2.5 w-2.5 shrink-0 rounded-full"
+      style={{ backgroundColor: color.base }}
+    />
+  )
+}
+
+function OpcionDestino({ grupo }: { grupo: GrupoResumen }) {
+  return (
+    <span className="flex items-center gap-2">
+      <PuntoModalidad modalidad={grupo.modalidad} />
+      <span>{grupo.label}</span>
+    </span>
+  )
+}
+
+function OpcionGrupoOrigen({
+  grupo,
+  mostrarAnio,
+}: {
+  grupo: GrupoConAnio
+  mostrarAnio: boolean
+}) {
+  const texto = `${
+    mostrarAnio ? `${grupo.label} · ${grupo.anio}` : grupo.label
+  } (${grupo.pendientes} de ${grupo.estudiantes} pendiente(s))`
+
+  return (
+    <span className="flex items-center gap-2">
+      <PuntoModalidad modalidad={grupo.modalidad} />
+      <span>{texto}</span>
+    </span>
+  )
+}
+
+function ChipModalidad({
+  modalidad,
+  activa = false,
+}: {
+  modalidad?: string | null
+  activa?: boolean
+}) {
+  const color = colorModalidad(modalidad)
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs ${
+        activa ? "font-semibold" : "font-medium"
+      }`}
+      style={{
+        color: color.texto,
+        backgroundColor: color.fondo,
+        borderColor: activa ? color.base : color.borde,
+      }}
+    >
+      <PuntoModalidad modalidad={modalidad} />
+      {etiquetaModalidad(modalidad)}
+    </span>
+  )
+}
 
 export function PromocionEstudiantesCard({
   anios,
@@ -56,22 +150,44 @@ export function PromocionEstudiantesCard({
   const [aplicando, setAplicando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resultado, setResultado] = useState<ResultadoPromocion | null>(null)
+  const [destinoMasivo, setDestinoMasivo] = useState("")
 
   const gruposConEstudiantes = useMemo(
-    () => grupos.filter((grupo) => grupo.estudiantes > 0),
+    () => grupos.filter((grupo) => grupo.pendientes > 0),
     [grupos],
+  )
+
+  // El origen no se elige: siempre es el año lectivo anterior al año activo, que
+  // es el año que se está cerrando. Así no se puede promover por error desde el
+  // año en curso ni desde un año ya cerrado.
+  const anioOrigen = useMemo(() => resolverAnioOrigen(anios), [anios])
+
+  // El destino tampoco se elige cuando hay un año activo: los estudiantes quedan
+  // inscritos en el año abierto, nunca en uno ya cerrado ni en uno futuro. Si no
+  // existe año activo se vuelve al selector manual, sin ofrecer el año de origen.
+  const anioDestinoFijo = useMemo(() => resolverAnioDestino(anios), [anios])
+  const anioDestinoEfectivo = anioDestinoFijo
+    ? anioDestinoFijo.id
+    : anioDestinoId
+
+  const aniosDestinoDisponibles = useMemo(
+    () => anios.filter((anio) => anio.id !== anioOrigen?.id),
+    [anios, anioOrigen],
   )
 
   // Cada filtro se alimenta de los grupos que cumplen los demás filtros activos,
   // así las opciones se reducen a medida que se elige año, grado u organización.
   const filtros = useMemo<FiltrosGrupoOrigen>(
     () => ({
-      anioId: filtroAnioId,
+      anioId: anioOrigen ? anioOrigen.id : filtroAnioId,
       gradoId: filtroGradoId,
       organizacion: filtroOrganizacion,
     }),
-    [filtroAnioId, filtroGradoId, filtroOrganizacion],
+    [anioOrigen, filtroAnioId, filtroGradoId, filtroOrganizacion],
   )
+
+  /** Año que realmente acota la lista de grupos de origen. */
+  const anioFiltroEfectivo = anioOrigen ? anioOrigen.id : filtroAnioId
 
   const aniosFiltro = useMemo(
     () => opcionesAnio(gruposConEstudiantes, filtros),
@@ -93,8 +209,25 @@ export function PromocionEstudiantesCard({
     [gruposConEstudiantes, filtros],
   )
 
+  // Los grupos de origen se agrupan por modalidad para no confundir turnos ni
+  // modalidades distintas al elegir el grupo que se va a promover.
+  const gruposPorModalidad = useMemo(() => {
+    const porModalidad = new Map<string, GrupoConAnio[]>()
+
+    for (const grupo of gruposFiltrados) {
+      const modalidad = etiquetaModalidad(grupo.modalidad)
+      const lista = porModalidad.get(modalidad) ?? []
+      lista.push(grupo)
+      porModalidad.set(modalidad, lista)
+    }
+
+    return [...porModalidad.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [gruposFiltrados])
+
   const hayFiltros = Boolean(
-    filtroAnioId !== null || filtroGradoId !== null || filtroOrganizacion,
+    (anioOrigen === null && filtroAnioId !== null) ||
+    filtroGradoId !== null ||
+    filtroOrganizacion,
   )
 
   const cambiarAnio = (valor: string) => {
@@ -160,6 +293,60 @@ export function PromocionEstudiantesCard({
     [sugerencias],
   )
 
+  /** Grupo de origen elegido: su modalidad se resalta en los destinos. */
+  const grupoOrigen = useMemo(
+    () => grupos.find((grupo) => grupo.id === grupoOrigenId) ?? null,
+    [grupos, grupoOrigenId],
+  )
+
+  const destinoPorId = useMemo(
+    () => new Map(destinos.map((grupo) => [String(grupo.id), grupo])),
+    [destinos],
+  )
+
+  /** Modalidades presentes en los destinos, con la del origen resaltada. */
+  const modalidadesDestino = useMemo(() => {
+    const vistas = new Map<string, string | null>()
+    for (const grupo of destinos) {
+      const etiqueta = etiquetaModalidad(grupo.modalidad)
+      if (!vistas.has(etiqueta)) vistas.set(etiqueta, grupo.modalidad)
+    }
+
+    return [...vistas.entries()]
+      .map(([etiqueta, modalidad]) => ({ etiqueta, modalidad }))
+      .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta))
+  }, [destinos])
+
+  /** Indica si el destino elegido cambia la modalidad del grupo de origen. */
+  const esOtraModalidad = useCallback(
+    (valor: string) => {
+      if (!grupoOrigen || valor === "") return false
+
+      const destino = destinoPorId.get(valor)
+      return (
+        destino !== undefined &&
+        etiquetaModalidad(destino.modalidad) !==
+          etiquetaModalidad(grupoOrigen.modalidad)
+      )
+    },
+    [grupoOrigen, destinoPorId],
+  )
+
+  /** Pone primero los destinos de la misma modalidad que el grupo de origen. */
+  const ordenarPorModalidad = useCallback(
+    (lista: GrupoResumen[]) => {
+      if (!grupoOrigen) return lista
+
+      const objetivo = etiquetaModalidad(grupoOrigen.modalidad)
+      return [...lista].sort(
+        (a, b) =>
+          Number(etiquetaModalidad(a.modalidad) !== objetivo) -
+          Number(etiquetaModalidad(b.modalidad) !== objetivo),
+      )
+    },
+    [grupoOrigen],
+  )
+
   const etiquetaDestino = useCallback(
     (valor: string) =>
       valor === ""
@@ -170,7 +357,7 @@ export function PromocionEstudiantesCard({
   )
 
   const cargarSugerencias = useCallback(async () => {
-    if (!grupoOrigenId || !anioDestinoId) return
+    if (!grupoOrigenId || !anioDestinoEfectivo) return
 
     setCargando(true)
     setError(null)
@@ -179,7 +366,7 @@ export function PromocionEstudiantesCard({
     try {
       const respuesta = await getSugerenciasPromocion(
         grupoOrigenId,
-        anioDestinoId,
+        anioDestinoEfectivo,
       )
       setSugerencias(respuesta)
       setDecisiones(
@@ -195,20 +382,22 @@ export function PromocionEstudiantesCard({
     } catch (e) {
       setSugerencias(null)
       setDecisiones({})
-      setError(e instanceof Error ? e.message : "No se pudieron calcular los destinos")
+      setError(
+        e instanceof Error ? e.message : "No se pudieron calcular los destinos",
+      )
     } finally {
       setCargando(false)
     }
-  }, [grupoOrigenId, anioDestinoId])
+  }, [grupoOrigenId, anioDestinoEfectivo])
 
   useEffect(() => {
-    if (!grupoOrigenId || !anioDestinoId) {
+    if (!grupoOrigenId || !anioDestinoEfectivo) {
       setSugerencias(null)
       setDecisiones({})
       return
     }
     void cargarSugerencias()
-  }, [grupoOrigenId, anioDestinoId, cargarSugerencias])
+  }, [grupoOrigenId, anioDestinoEfectivo, cargarSugerencias])
 
   // Si el grupo elegido deja de estar disponible (por un filtro o tras promoverlo),
   // se limpia la selección para no mostrar un grupo que ya no está en la lista.
@@ -250,7 +439,7 @@ export function PromocionEstudiantesCard({
   }
 
   const aplicar = async () => {
-    if (!sugerencias || !grupoOrigenId || !anioDestinoId) return
+    if (!sugerencias || !grupoOrigenId || !anioDestinoEfectivo) return
 
     const payload: DecisionPromocion[] = sugerencias.estudiantes.map(
       (estudiante) => {
@@ -268,13 +457,15 @@ export function PromocionEstudiantesCard({
     try {
       const respuesta = await aplicarPromocion(
         grupoOrigenId,
-        anioDestinoId,
+        anioDestinoEfectivo,
         payload,
       )
       setResultado(respuesta)
       onAplicado()
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo aplicar la promoción")
+      setError(
+        e instanceof Error ? e.message : "No se pudo aplicar la promoción",
+      )
     } finally {
       setAplicando(false)
     }
@@ -290,7 +481,9 @@ export function PromocionEstudiantesCard({
           Promover estudiantes
         </CardTitle>
         <p className="text-sm text-slate-500">
-          El destino viene sugerido por la sección del grupo. Solo cambia las
+          El destino viene sugerido por la sección del grupo. Cada modalidad
+          tiene su color: si el destino elegido cambia la modalidad del grupo de
+          origen, aparece el aviso «Otra modalidad». Solo cambia las
           excepciones: los que repiten, los que pasan a otra sección o los que
           no continúan.
         </p>
@@ -328,17 +521,35 @@ export function PromocionEstudiantesCard({
               </label>
               <select
                 id="filtro-anio"
-                className={claseSelect}
-                value={filtroAnioId ?? ""}
+                className={
+                  anioOrigen
+                    ? `${claseSelect} cursor-not-allowed bg-slate-100 text-slate-600`
+                    : claseSelect
+                }
+                value={anioOrigen ? anioOrigen.id : (filtroAnioId ?? "")}
                 onChange={(e) => cambiarAnio(e.target.value)}
+                disabled={anioOrigen !== null}
               >
-                <option value="">Todos los años</option>
-                {aniosFiltro.map((anio) => (
-                  <option key={anio.id} value={anio.id}>
-                    {anio.anio}
+                {anioOrigen ? (
+                  <option value={anioOrigen.id}>
+                    {anioOrigen.anioLectivo}
                   </option>
-                ))}
+                ) : (
+                  <>
+                    <option value="">Todos los años</option>
+                    {aniosFiltro.map((anio) => (
+                      <option key={anio.id} value={anio.id}>
+                        {anio.anio}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
+              <p className="mt-1 text-xs text-slate-500">
+                {anioOrigen
+                  ? "Año anterior al año lectivo activo: es el que se está cerrando."
+                  : "Elige el año de origen que quieres promover."}
+              </p>
             </div>
 
             <div>
@@ -395,28 +606,50 @@ export function PromocionEstudiantesCard({
             >
               Grupo de origen
             </label>
-            <select
-              id="grupo-origen"
-              className={claseSelect}
-              value={grupoOrigenId ?? ""}
-              onChange={(e) =>
-                setGrupoOrigenId(e.target.value ? Number(e.target.value) : null)
+            <Select
+              value={grupoOrigenId !== null ? String(grupoOrigenId) : SIN_GRUPO}
+              onValueChange={(valor) =>
+                setGrupoOrigenId(valor === SIN_GRUPO ? null : Number(valor))
               }
             >
-              <option value="">
-                {gruposFiltrados.length > 0
-                  ? "Selecciona un grupo"
-                  : "Sin grupos con estos filtros"}
-              </option>
-              {gruposFiltrados.map((grupo) => (
-                <option key={grupo.id} value={grupo.id}>
-                  {filtroAnioId === null
-                    ? `${grupo.label} · ${grupo.anio}`
-                    : grupo.label}{" "}
-                  ({grupo.estudiantes} estudiantes)
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id="grupo-origen"
+                aria-label="Grupo de origen"
+                className="h-9 w-full bg-white text-sm"
+                style={
+                  grupoOrigen
+                    ? {
+                        borderColor: colorModalidad(grupoOrigen.modalidad).base,
+                      }
+                    : undefined
+                }
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-96">
+                <SelectItem value={SIN_GRUPO}>
+                  {gruposFiltrados.length > 0
+                    ? "Selecciona un grupo"
+                    : "Sin grupos con estos filtros"}
+                </SelectItem>
+                {gruposPorModalidad.map(([modalidad, lista]) => (
+                  <SelectGroup key={modalidad}>
+                    <SelectLabel className="flex items-center gap-1.5">
+                      <PuntoModalidad modalidad={lista[0]?.modalidad} />
+                      {modalidad}
+                    </SelectLabel>
+                    {lista.map((grupo) => (
+                      <SelectItem key={grupo.id} value={String(grupo.id)}>
+                        <OpcionGrupoOrigen
+                          grupo={grupo}
+                          mostrarAnio={anioFiltroEfectivo === null}
+                        />
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="mt-1 text-xs text-slate-500">
               {gruposFiltrados.length} grupo(s) con estudiantes pendientes
               {hayFiltros ? " con los filtros aplicados" : ""}.
@@ -432,19 +665,40 @@ export function PromocionEstudiantesCard({
             </label>
             <select
               id="anio-destino"
-              className={claseSelect}
-              value={anioDestinoId ?? ""}
+              className={
+                anioDestinoFijo
+                  ? `${claseSelect} cursor-not-allowed bg-slate-100 text-slate-600`
+                  : claseSelect
+              }
+              value={
+                anioDestinoFijo ? anioDestinoFijo.id : (anioDestinoId ?? "")
+              }
               onChange={(e) =>
                 setAnioDestinoId(e.target.value ? Number(e.target.value) : null)
               }
+              disabled={anioDestinoFijo !== null}
             >
-              <option value="">Selecciona un año</option>
-              {anios.map((anio) => (
-                <option key={anio.id} value={anio.id}>
-                  {anio.anioLectivo} · {anio.grupos} grupo(s)
+              {anioDestinoFijo ? (
+                <option value={anioDestinoFijo.id}>
+                  {anioDestinoFijo.anioLectivo} · {anioDestinoFijo.grupos}{" "}
+                  grupo(s)
                 </option>
-              ))}
+              ) : (
+                <>
+                  <option value="">Selecciona un año</option>
+                  {aniosDestinoDisponibles.map((anio) => (
+                    <option key={anio.id} value={anio.id}>
+                      {anio.anioLectivo} · {anio.grupos} grupo(s)
+                    </option>
+                  ))}
+                </>
+              )}
             </select>
+            <p className="mt-1 text-xs text-slate-500">
+              {anioDestinoFijo
+                ? "Año lectivo activo: es donde quedan inscritos los estudiantes promovidos."
+                : "Elige el año donde quieres inscribir a los estudiantes."}
+            </p>
           </div>
         </div>
 
@@ -463,26 +717,69 @@ export function PromocionEstudiantesCard({
 
         {sugerencias && !cargando && (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
-              <span className="text-sm text-slate-600">
-                Aplicar a todos:
-              </span>
-              <select
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
-                value=""
-                onChange={(e) => {
-                  if (!e.target.value) return
-                  cambiarTodos(e.target.value === "__sin__" ? "" : e.target.value)
-                }}
-              >
-                <option value="">Elegir destino…</option>
-                <option value="__sin__">Sin destino</option>
-                {destinos.map((grupo) => (
-                  <option key={grupo.id} value={grupo.id}>
-                    {grupo.label}
-                  </option>
-                ))}
-              </select>
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm text-slate-600">Aplicar a todos:</span>
+                <Select
+                  value={destinoMasivo}
+                  onValueChange={(valor) => {
+                    setDestinoMasivo("")
+                    cambiarTodos(valor === SIN_DESTINO ? "" : valor)
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="Aplicar un destino a todos los estudiantes"
+                    className="h-8 w-[230px] bg-white text-sm"
+                  >
+                    <SelectValue placeholder="Elegir destino…" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-96">
+                    <SelectItem value={SIN_DESTINO}>
+                      Sin destino (no continúa)
+                    </SelectItem>
+                    {sugerencias.gruposDisponibles.length > 0 && (
+                      <SelectGroup>
+                        <SelectLabel>Promover</SelectLabel>
+                        {ordenarPorModalidad(sugerencias.gruposDisponibles).map(
+                          (grupo) => (
+                            <SelectItem key={grupo.id} value={String(grupo.id)}>
+                              <OpcionDestino grupo={grupo} />
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectGroup>
+                    )}
+                    {sugerencias.gruposRepeticion.length > 0 && (
+                      <SelectGroup>
+                        <SelectLabel>Repetir grado</SelectLabel>
+                        {ordenarPorModalidad(sugerencias.gruposRepeticion).map(
+                          (grupo) => (
+                            <SelectItem key={grupo.id} value={String(grupo.id)}>
+                              <OpcionDestino grupo={grupo} />
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectGroup>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {modalidadesDestino.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2 text-xs text-slate-500">
+                  <span className="font-medium">Color por modalidad:</span>
+                  {modalidadesDestino.map(({ etiqueta, modalidad }) => (
+                    <ChipModalidad
+                      key={etiqueta}
+                      modalidad={modalidad}
+                      activa={
+                        grupoOrigen !== null &&
+                        etiqueta === etiquetaModalidad(grupoOrigen.modalidad)
+                      }
+                    />
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="overflow-hidden rounded-xl border border-slate-200">
@@ -505,6 +802,11 @@ export function PromocionEstudiantesCard({
                     const valor = decisiones[estudiante.id] ?? ""
                     const esExcepcion =
                       valor !== String(estudiante.destinoSugeridoId ?? "")
+                    const destinoElegido =
+                      valor === "" ? null : (destinoPorId.get(valor) ?? null)
+                    const colorElegido = destinoElegido
+                      ? colorModalidad(destinoElegido.modalidad)
+                      : null
 
                     return (
                       <tr
@@ -523,36 +825,69 @@ export function PromocionEstudiantesCard({
                           {estudiante.codigo}
                         </td>
                         <td className="px-3 py-3">
-                          <select
-                            className="w-full max-w-[240px] rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
-                            value={valor}
-                            onChange={(e) =>
+                          <Select
+                            value={valor === "" ? SIN_DESTINO : valor}
+                            onValueChange={(nuevo) =>
                               setDecisiones((previo) => ({
                                 ...previo,
-                                [estudiante.id]: e.target.value,
+                                [estudiante.id]:
+                                  nuevo === SIN_DESTINO ? "" : nuevo,
                               }))
                             }
                           >
-                            <option value="">Sin destino (no continúa)</option>
-                            {sugerencias.gruposDisponibles.length > 0 && (
-                              <optgroup label="Promover">
-                                {sugerencias.gruposDisponibles.map((grupo) => (
-                                  <option key={grupo.id} value={grupo.id}>
-                                    {grupo.label}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            )}
-                            {sugerencias.gruposRepeticion.length > 0 && (
-                              <optgroup label="Repetir grado">
-                                {sugerencias.gruposRepeticion.map((grupo) => (
-                                  <option key={grupo.id} value={grupo.id}>
-                                    {grupo.label}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            )}
-                          </select>
+                            <SelectTrigger
+                              aria-label={`Destino de ${estudiante.nombre}`}
+                              className="h-9 w-full max-w-[260px] bg-white text-sm"
+                              style={
+                                colorElegido
+                                  ? { borderColor: colorElegido.base }
+                                  : undefined
+                              }
+                            >
+                              <SelectValue placeholder="Sin destino" />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-96">
+                              <SelectItem value={SIN_DESTINO}>
+                                Sin destino (no continúa)
+                              </SelectItem>
+                              {sugerencias.gruposDisponibles.length > 0 && (
+                                <SelectGroup>
+                                  <SelectLabel>Promover</SelectLabel>
+                                  {ordenarPorModalidad(
+                                    sugerencias.gruposDisponibles,
+                                  ).map((grupo) => (
+                                    <SelectItem
+                                      key={grupo.id}
+                                      value={String(grupo.id)}
+                                    >
+                                      <OpcionDestino grupo={grupo} />
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              )}
+                              {sugerencias.gruposRepeticion.length > 0 && (
+                                <SelectGroup>
+                                  <SelectLabel>Repetir grado</SelectLabel>
+                                  {ordenarPorModalidad(
+                                    sugerencias.gruposRepeticion,
+                                  ).map((grupo) => (
+                                    <SelectItem
+                                      key={grupo.id}
+                                      value={String(grupo.id)}
+                                    >
+                                      <OpcionDestino grupo={grupo} />
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              )}
+                            </SelectContent>
+                          </Select>
+                          {esOtraModalidad(valor) && (
+                            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-600">
+                              <TriangleAlert className="h-3 w-3" />
+                              Otra modalidad
+                            </p>
+                          )}
                         </td>
                       </tr>
                     )
@@ -564,7 +899,11 @@ export function PromocionEstudiantesCard({
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-sm text-slate-500">
               <span>
                 {sugerencias.estudiantes.length} estudiante(s) ·{" "}
-                <span className={excepciones > 0 ? "font-medium text-amber-700" : ""}>
+                <span
+                  className={
+                    excepciones > 0 ? "font-medium text-amber-700" : ""
+                  }
+                >
                   {excepciones} excepción(es)
                 </span>
               </span>
