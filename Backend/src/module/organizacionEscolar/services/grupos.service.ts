@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+    BadRequestException,
+    Injectable,
+    NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Grupos } from '../entities/grupos.entity';
 import { In, Repository } from 'typeorm';
@@ -20,10 +24,56 @@ export class GruposService {
         private grupoRepository: Repository<Grupos>
     ) { }
 
+    /**
+     * Un grupo se identifica por grado + sección dentro de una organización:
+     * esa combinación no puede repetirse. El docente guía sí puede repetirse.
+     */
+    private async assertGrupoUnico(
+        organizacionId: number,
+        gradoId: number,
+        seccionId: number,
+        grupoIdExcluido?: number,
+    ): Promise<void> {
+        if (
+            !Number.isFinite(organizacionId) ||
+            !Number.isFinite(gradoId) ||
+            !Number.isFinite(seccionId)
+        ) {
+            return;
+        }
+
+        const query = this.grupoRepository
+            .createQueryBuilder('grupo')
+            .leftJoin('grupo.organizacionEscolar', 'org')
+            .leftJoin('grupo.grado', 'grado')
+            .leftJoin('grupo.seccion', 'seccion')
+            .where('org.id = :organizacionId', { organizacionId })
+            .andWhere('grado.id = :gradoId', { gradoId })
+            .andWhere('seccion.id = :seccionId', { seccionId });
+
+        if (grupoIdExcluido) {
+            query.andWhere('grupo.id != :grupoIdExcluido', { grupoIdExcluido });
+        }
+
+        const existente = await query.getOne();
+
+        if (existente) {
+            throw new BadRequestException(
+                'Ya existe un grupo con ese grado y sección en esta organización escolar',
+            );
+        }
+    }
+
     async createGrupo(createGrupoDto: CreateGrupoDto): Promise<Grupos> {
         await asegurarAnioActivoDeOrganizacion(
             this.grupoRepository,
             createGrupoDto.organizacionEscolar.id,
+        );
+
+        await this.assertGrupoUnico(
+            Number(createGrupoDto.organizacionEscolar.id),
+            Number(createGrupoDto.grado?.id),
+            Number(createGrupoDto.seccion?.id),
         );
 
         const nuevoGrupo = this.grupoRepository.create(createGrupoDto);
@@ -148,6 +198,21 @@ export class GruposService {
 
     async updateGrupos(id: number, payload: UpdateGrupoDto, userId?: number): Promise<Grupos> {
         await asegurarAnioActivoDelGrupo(this.grupoRepository, id);
+
+        const grupoActual = await this.grupoRepository.findOne({
+            where: { id },
+            relations: ['organizacionEscolar', 'grado', 'seccion'],
+        });
+        if (!grupoActual) {
+            throw new NotFoundException(`Grupos con ID ${id} no encontrado`);
+        }
+
+        await this.assertGrupoUnico(
+            Number(grupoActual.organizacionEscolar?.id),
+            Number(payload.grado?.id ?? grupoActual.grado?.id),
+            Number(payload.seccion?.id ?? grupoActual.seccion?.id),
+            id,
+        );
 
         const grupos = await this.grupoRepository.preload({ id, ...payload });
         if (!grupos) throw new NotFoundException(`Grupos con ID ${id} no encontrado`);

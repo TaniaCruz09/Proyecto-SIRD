@@ -128,7 +128,11 @@ export default function OrganizationGroups() {
 
             {/* Formulario para agregar grupos */}
             {editable && (
-                <GrupoTableForm idOrganizacion={Number(organizacionId)} onSuccess={fetchOrganizacionEscolarById} />
+                <GrupoTableForm
+                    idOrganizacion={Number(organizacionId)}
+                    gruposExistentes={organizacionEscolar?.grupos ?? []}
+                    onSuccess={fetchOrganizacionEscolarById}
+                />
             )}
 
 

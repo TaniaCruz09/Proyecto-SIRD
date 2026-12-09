@@ -6,7 +6,12 @@ import { saveGrupo, updateGrupo } from '@/actions/organizacionEscolarMethods/Gru
 import { getOrganizacionEscolar } from '@/actions/organizacionEscolarMethods/organizacionMethods';
 import { Docente, Grado, GrupoEscolar, GrupoEscolarPayload, OrganizacionEscolar, Seccion } from '@/interfaces';
 import { useToast } from '@/hooks/use-toast';
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import {
+    combinacionesOcupadas,
+    gradosSinOcupar,
+    seccionesSinOcupar,
+} from '@/utils/grupos';
 
 interface GrupoFormProp {
     defaultValues?: GrupoEscolar | null;
@@ -59,6 +64,39 @@ export default function GrupoForm({ defaultValues, onSuccess, organizacionEscola
         }
         fetchData();
     }, []);
+
+    const organizacionSeleccionada = useMemo(
+        () => organizacionesEscolares.find((org) => org.id === parseInt(organizacionEscolar)),
+        [organizacionesEscolares, organizacionEscolar],
+    );
+
+    // Grado + sección ya registrados en la organización. El docente guía queda
+    // fuera a propósito: se puede repetir en varios grupos.
+    const ocupadas = useMemo(
+        () => combinacionesOcupadas(organizacionSeleccionada?.grupos, defaultValues?.id),
+        [organizacionSeleccionada, defaultValues?.id],
+    );
+
+    const gradosSeleccionables = useMemo(
+        () => gradosSinOcupar(grados, secciones, ocupadas),
+        [grados, secciones, ocupadas],
+    );
+
+    const seccionesSeleccionables = useMemo(
+        () => seccionesSinOcupar(secciones, grado ? Number(grado) : null, ocupadas),
+        [secciones, grado, ocupadas],
+    );
+
+    const handleGradoChange = (value: string) => {
+        setGrado(value);
+        setSeccion((actual) =>
+            seccionesSinOcupar(secciones, Number(value), ocupadas).some(
+                (seccion) => seccion.id.toString() === actual,
+            )
+                ? actual
+                : "",
+        );
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -167,10 +205,10 @@ export default function GrupoForm({ defaultValues, onSuccess, organizacionEscola
                 id="grado"
                 className="w-full p-3 border rounded-xl border-gray-300 text-black focus:outline-none focus:ring-1 focus:ring-indigo-300 focus:border-indigo-300"
                 value={grado}
-                onChange={(e) => setGrado(e.target.value)}
+                onChange={(e) => handleGradoChange(e.target.value)}
             >
                 <option value="">Grado</option>
-                {grados?.map((r) => (
+                {gradosSeleccionables?.map((r) => (
                     <option key={r.id} value={r.id}>
                         {r.grades}
                     </option>
@@ -182,9 +220,12 @@ export default function GrupoForm({ defaultValues, onSuccess, organizacionEscola
                 className="w-full p-3 border rounded-xl border-gray-300 text-black focus:outline-none focus:ring-1 focus:ring-indigo-300 focus:border-indigo-300"
                 value={seccion}
                 onChange={(e) => setSeccion(e.target.value)}
+                disabled={!grado}
             >
-                <option value="">Seccion</option>
-                {secciones?.map((r) => (
+                <option value="">
+                    {grado ? "Sección" : "Selecciona un grado primero"}
+                </option>
+                {seccionesSeleccionables?.map((r) => (
                     <option key={r.id} value={r.id}>
                         {r.seccion}
                     </option>

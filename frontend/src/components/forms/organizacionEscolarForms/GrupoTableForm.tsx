@@ -2,29 +2,39 @@
 import { getGrados } from '@/actions/catalogos/gradoMethods';
 import { getSecciones } from '@/actions/catalogos/seccionMethods';
 import { getDocentes } from '@/actions/docentesMethods/docentesMethods';
-import { getOrganizacionEscolar } from '@/actions/organizacionEscolarMethods/organizacionMethods';
+import { getOrganizacionEscolarById } from '@/actions/organizacionEscolarMethods/organizacionMethods';
 import { useToast } from '@/hooks/use-toast';
-import { Docente, Grado, GrupoEscolarPayload, Seccion, } from '@/interfaces';
+import { Docente, Grado, GrupoEscolar, GrupoEscolarPayload, Seccion, } from '@/interfaces';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Plus } from 'lucide-react';
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+    combinacionesOcupadas,
+    gradosSinOcupar,
+    seccionesSinOcupar,
+} from '@/utils/grupos';
 import { saveGrupo } from '@/actions/organizacionEscolarMethods/GrupoEscolarMethods/GrupoEscolarMethods';
 import { Button } from "@/components/ui/button"
 
 interface GrupoTableForm {
     idOrganizacion: number;
-    onSuccess: () => void
+    /** Grupos actuales de la organización; el padre los refresca al crear o borrar. */
+    gruposExistentes: GrupoEscolar[];
+    onSuccess: () => void | Promise<void>
 }
 
-export default function GrupoTableForm({ idOrganizacion, onSuccess }: GrupoTableForm) {
+export default function GrupoTableForm({ idOrganizacion, gruposExistentes, onSuccess }: GrupoTableForm) {
     const { toast } = useToast()
 
 
     const [grados, setGrados] = useState<Grado[]>([])
     const [secciones, setSecciones] = useState<Seccion[]>([])
     const [docentes, setDocentes] = useState<Docente[]>([])
+    // Copia local de los grupos: el padre la refresca al borrar/editar y aquí se
+    // vuelve a pedir al servidor para no depender de un estado desactualizado.
+    const [gruposActuales, setGruposActuales] = useState<GrupoEscolar[]>(gruposExistentes ?? [])
 
     const [formData, setFormData] = useState({
         grado: "",
@@ -34,31 +44,81 @@ export default function GrupoTableForm({ idOrganizacion, onSuccess }: GrupoTable
 
     const [loading, setLoading] = useState(false)
 
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const [organizacionEscolarData, gradoData, seccionData, docenteGuiaData] = await Promise.all([
-                    getOrganizacionEscolar(),
-                    getGrados(),
-                    getSecciones(),
-                    getDocentes(),
-                ])
-                setGrados(gradoData)
-                setSecciones(seccionData)
-                setDocentes(docenteGuiaData)
-            } catch (error) {
-                toast({
-                    title: "Error",
-                    description: "No se pudieron cargar los datos del formulario",
-                    variant: "destructive",
-                })
-            }
+    const fetchData = useCallback(async () => {
+        try {
+            const [gradoData, seccionData, docenteGuiaData] = await Promise.all([
+                getGrados(),
+                getSecciones(),
+                getDocentes(),
+            ])
+            setGrados(gradoData)
+            setSecciones(seccionData)
+            setDocentes(docenteGuiaData)
+        } catch (error) {
+            toast({
+                title: "Error",
+                description: "No se pudieron cargar los datos del formulario",
+                variant: "destructive",
+            })
         }
-        fetchData()
     }, [toast])
+
+    const refreshGrupos = useCallback(async () => {
+        try {
+            const organizacion = await getOrganizacionEscolarById(idOrganizacion)
+            setGruposActuales(organizacion?.grupos ?? [])
+        } catch (error) {
+            /* si falla se conserva la lista que ya estaba en pantalla */
+        }
+    }, [idOrganizacion])
+
+    useEffect(() => {
+        fetchData()
+    }, [fetchData])
+
+    useEffect(() => {
+        refreshGrupos()
+    }, [refreshGrupos])
+
+    // Cada vez que el padre recarga la organización (crear, editar o borrar
+    // grupos) se toma esa lista como la más reciente.
+    useEffect(() => {
+        setGruposActuales(gruposExistentes ?? [])
+    }, [gruposExistentes])
+
+    // Grado + sección ya creados en esta organización: no se vuelven a ofrecer.
+    const ocupadas = useMemo(
+        () => combinacionesOcupadas(gruposActuales),
+        [gruposActuales],
+    )
+    const gradosSeleccionables = useMemo(
+        () => gradosSinOcupar(grados, secciones, ocupadas),
+        [grados, secciones, ocupadas],
+    )
+    const seccionesSeleccionables = useMemo(
+        () => seccionesSinOcupar(secciones, formData.grado ? Number(formData.grado) : null, ocupadas),
+        [secciones, formData.grado, ocupadas],
+    )
 
     // Maneja cambios de los inputs
     const handleSlectChange = (name: string, value: string) => {
+        if (name === "grado") {
+            setFormData((prev) => {
+                const seccionSigueDisponible = seccionesSinOcupar(
+                    secciones,
+                    Number(value),
+                    ocupadas,
+                ).some((seccion) => seccion.id.toString() === prev.seccion);
+
+                return {
+                    ...prev,
+                    grado: value,
+                    seccion: seccionSigueDisponible ? prev.seccion : "",
+                };
+            });
+            return;
+        }
+
         setFormData((prev) => ({
             ...prev,
             [name]: value,
@@ -86,6 +146,7 @@ export default function GrupoTableForm({ idOrganizacion, onSuccess }: GrupoTable
             }
 
             await saveGrupo(payload)
+            await refreshGrupos()
             await onSuccess()
             setFormData({
                 grado: "",
@@ -133,11 +194,17 @@ export default function GrupoTableForm({ idOrganizacion, onSuccess }: GrupoTable
                                     <SelectValue placeholder="Selecciona grado" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {grados.map((grado) => (
-                                        <SelectItem key={grado.id} value={grado.id.toString()}>
-                                            {grado.grades || grado.grades}
-                                        </SelectItem>
-                                    ))}
+                                    {gradosSeleccionables.length > 0 ? (
+                                        gradosSeleccionables.map((grado) => (
+                                            <SelectItem key={grado.id} value={grado.id.toString()}>
+                                                {grado.grades || grado.grades}
+                                            </SelectItem>
+                                        ))
+                                    ) : (
+                                        <p className="px-3 py-2 text-sm text-slate-500">
+                                            Todos los grados ya tienen sus secciones registradas.
+                                        </p>
+                                    )}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -146,16 +213,28 @@ export default function GrupoTableForm({ idOrganizacion, onSuccess }: GrupoTable
                             <Label htmlFor="seccion" className="text-slate-700">
                                 Sección *
                             </Label>
-                            <Select value={formData.seccion} onValueChange={(value) => handleSlectChange("seccion", value)}>
+                            <Select
+                                value={formData.seccion}
+                                onValueChange={(value) => handleSlectChange("seccion", value)}
+                                disabled={!formData.grado}
+                            >
                                 <SelectTrigger className="bg-white border-slate-300">
                                     <SelectValue placeholder="Selecciona sección" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {secciones.map((seccion) => (
-                                        <SelectItem key={seccion.id} value={seccion.id.toString()}>
-                                            {seccion.seccion || seccion.seccion}
-                                        </SelectItem>
-                                    ))}
+                                    {seccionesSeleccionables.length > 0 ? (
+                                        seccionesSeleccionables.map((seccion) => (
+                                            <SelectItem key={seccion.id} value={seccion.id.toString()}>
+                                                {seccion.seccion || seccion.seccion}
+                                            </SelectItem>
+                                        ))
+                                    ) : (
+                                        <p className="px-3 py-2 text-sm text-slate-500">
+                                            {formData.grado
+                                                ? "Este grado ya tiene todas sus secciones registradas."
+                                                : "Selecciona un grado para ver las secciones libres."}
+                                        </p>
+                                    )}
                                 </SelectContent>
                             </Select>
                         </div>

@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { anioEstaActivo } from "@/utils/anio-lectivo";
 import { AnioLectivo, AnioLectivoPayload, Corte, PeriodoLectivo, TipoPeriodizacion } from "@/interfaces";
 import { Calendar, CheckCircle2, Layers3, SplitSquareVertical } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -355,27 +356,44 @@ export function AnioLectivoForm({ defaultValues, onSuccess }: AnioLectivoFormPro
     };
 
     try {
-      if (isEdit && defaultValues?.id) {
-        const updatedAnioLectivo = await updateAnioLectivo(defaultValues.id, payload);
+      const guardado = isEdit && defaultValues?.id
+        ? await updateAnioLectivo(defaultValues.id, payload)
+        : await saveAnioLectivo(payload);
+
+      // El backend solo deja activo el año lectivo más reciente, así que hay
+      // que avisar si el estado solicitado no es el que quedó guardado.
+      if (isActive && !anioEstaActivo(guardado?.isActive)) {
         toast({
-          title: "Año lectivo editado correctamente",
-          description: "",
-          variant: "success",
+          title: "No se puede activar el año lectivo",
+          description: "Ya hay otro año lectivo activo. Solo el año lectivo más reciente puede estar activo.",
+          variant: "destructive",
         });
-        onSuccess(updatedAnioLectivo);
-      } else {
-        const createdAnioLectivo = await saveAnioLectivo(payload);
-        toast({
-          title: "Año lectivo creado",
-          description: "El año lectivo se ha creado correctamente.",
-          variant: "success",
-        });
-        onSuccess(createdAnioLectivo);
+        onSuccess(guardado);
+        return;
       }
+
+      if (isEdit && !isActive && anioEstaActivo(guardado?.isActive)) {
+        toast({
+          title: "No se puede desactivar el año lectivo",
+          description: "El año lectivo más reciente debe permanecer activo.",
+          variant: "destructive",
+        });
+        onSuccess(guardado);
+        return;
+      }
+
+      toast({
+        title: isEdit ? "Año lectivo editado correctamente" : "Año lectivo creado",
+        description: isEdit ? "" : "El año lectivo se ha creado correctamente.",
+        variant: "success",
+      });
+      onSuccess(guardado);
     } catch (error) {
       toast({
         title: "Error al guardar",
-        description: "No se pudo guardar la configuración del año lectivo.",
+        description: error instanceof Error && error.message
+          ? error.message
+          : "No se pudo guardar la configuración del año lectivo.",
         variant: "destructive",
       });
     } finally {
