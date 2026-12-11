@@ -94,7 +94,7 @@ function OpcionGrupoOrigen({
 }) {
   const texto = `${
     mostrarAnio ? `${grupo.label} · ${grupo.anio}` : grupo.label
-  } (${grupo.pendientes} de ${grupo.estudiantes} pendiente(s))`
+  } (${grupo.estudiantes} inscrito(s), ${grupo.pendientes} pendiente(s))`
 
   return (
     <span className="flex items-center gap-2">
@@ -152,10 +152,7 @@ export function PromocionEstudiantesCard({
   const [resultado, setResultado] = useState<ResultadoPromocion | null>(null)
   const [destinoMasivo, setDestinoMasivo] = useState("")
 
-  const gruposConEstudiantes = useMemo(
-    () => grupos.filter((grupo) => grupo.pendientes > 0),
-    [grupos],
-  )
+  const gruposOrigen = grupos
 
   // El origen no se elige: siempre es el año lectivo anterior al año activo, que
   // es el año que se está cerrando. Así no se puede promover por error desde el
@@ -190,24 +187,27 @@ export function PromocionEstudiantesCard({
   const anioFiltroEfectivo = anioOrigen ? anioOrigen.id : filtroAnioId
 
   const aniosFiltro = useMemo(
-    () => opcionesAnio(gruposConEstudiantes, filtros),
-    [gruposConEstudiantes, filtros],
+    () => opcionesAnio(gruposOrigen, filtros),
+    [gruposOrigen, filtros],
   )
 
   const gradosFiltro = useMemo(
-    () => opcionesGrado(gruposConEstudiantes, filtros),
-    [gruposConEstudiantes, filtros],
+    () => opcionesGrado(gruposOrigen, filtros),
+    [gruposOrigen, filtros],
   )
 
   const organizacionesFiltro = useMemo(
-    () => opcionesOrganizacion(gruposConEstudiantes, filtros),
-    [gruposConEstudiantes, filtros],
+    () => opcionesOrganizacion(gruposOrigen, filtros),
+    [gruposOrigen, filtros],
   )
 
   const gruposFiltrados = useMemo(
-    () => filtrarGruposOrigen(gruposConEstudiantes, filtros),
-    [gruposConEstudiantes, filtros],
+    () => filtrarGruposOrigen(gruposOrigen, filtros),
+    [gruposOrigen, filtros],
   )
+  const gruposPendientes = gruposFiltrados.filter(
+    (grupo) => grupo.pendientes > 0,
+  ).length
 
   // Los grupos de origen se agrupan por modalidad para no confundir turnos ni
   // modalidades distintas al elegir el grupo que se va a promover.
@@ -403,7 +403,10 @@ export function PromocionEstudiantesCard({
   // se limpia la selección para no mostrar un grupo que ya no está en la lista.
   useEffect(() => {
     if (grupoOrigenId === null) return
-    if (gruposFiltrados.some((grupo) => grupo.id === grupoOrigenId)) return
+    const grupoSeleccionado = gruposFiltrados.find(
+      (grupo) => grupo.id === grupoOrigenId,
+    )
+    if (grupoSeleccionado?.pendientes) return
     setGrupoOrigenId(null)
   }, [grupoOrigenId, gruposFiltrados])
 
@@ -630,7 +633,7 @@ export function PromocionEstudiantesCard({
                 <SelectItem value={SIN_GRUPO}>
                   {gruposFiltrados.length > 0
                     ? "Selecciona un grupo"
-                    : "Sin grupos con estos filtros"}
+                    : "No hay grupos para este año y filtros"}
                 </SelectItem>
                 {gruposPorModalidad.map(([modalidad, lista]) => (
                   <SelectGroup key={modalidad}>
@@ -639,7 +642,11 @@ export function PromocionEstudiantesCard({
                       {modalidad}
                     </SelectLabel>
                     {lista.map((grupo) => (
-                      <SelectItem key={grupo.id} value={String(grupo.id)}>
+                      <SelectItem
+                        key={grupo.id}
+                        value={String(grupo.id)}
+                        disabled={grupo.pendientes === 0}
+                      >
                         <OpcionGrupoOrigen
                           grupo={grupo}
                           mostrarAnio={anioFiltroEfectivo === null}
@@ -651,7 +658,8 @@ export function PromocionEstudiantesCard({
               </SelectContent>
             </Select>
             <p className="mt-1 text-xs text-slate-500">
-              {gruposFiltrados.length} grupo(s) con estudiantes pendientes
+              {gruposFiltrados.length} grupo(s); {gruposPendientes} con
+              estudiantes pendientes
               {hayFiltros ? " con los filtros aplicados" : ""}.
             </p>
           </div>
