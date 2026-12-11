@@ -1,6 +1,5 @@
 "use client";
 
-import { getNivelesAcademicos } from "@/actions/catalogos/academicLevelMethods";
 import { getPaises } from "@/actions/catalogos/paisMethods";
 import { getMunicipios } from "@/actions/catalogos/municipioMethods";
 import { getProfesiones } from "@/actions/catalogos/profesionMethods";
@@ -9,7 +8,6 @@ import { existeDocente } from "@/actions/docentesMethods/docentesMethods";
 import {
   Docente,
   Municipio,
-  NivelAcademico,
   Pais,
   Profesion,
   Sexo,
@@ -42,7 +40,6 @@ export default function DocenteForm({
     apellido_materno: "",
     cedulaIdentidad: "",
     sexo: "",
-    nivelAcademico: "",
     telefono: "",
     correo: "",
     fechaNacimiento: "",
@@ -56,7 +53,6 @@ export default function DocenteForm({
   });
 
   const [sexos, setSexos] = useState<Sexo[]>([]);
-  const [nivelesAcademicos, setNivelesAcademicos] = useState<NivelAcademico[]>([]);
   const [profesiones, setProfesiones] = useState<Profesion[]>([]);
   const [paises, setPaises] = useState<Pais[]>([]);
   const [municipios, setMunicipios] = useState<Municipio[]>([]);
@@ -75,20 +71,17 @@ export default function DocenteForm({
           paisesData,
           profesionesData,
           municipiosData,
-          nivelesData,
         ] = await Promise.all([
           getSexos(),
           getPaises(),
           getProfesiones(),
           getMunicipios(),
-          getNivelesAcademicos(),
         ]);
 
         setSexos(sexosData);
         setPaises(paisesData);
         setProfesiones(profesionesData);
         setMunicipios(municipiosData);
-        setNivelesAcademicos(nivelesData);
       } catch (error) {
         /* error ignorado: no se registra en consola */
       }
@@ -108,7 +101,6 @@ export default function DocenteForm({
           ? formatCedula(defaultValues.cedula_identidad)
           : "",
         sexo: defaultValues.sexo?.id?.toString() || "",
-        nivelAcademico: defaultValues.nivel_academico?.[0]?.id?.toString() || "",
         telefono: defaultValues.telefono ?? "",
         correo: defaultValues.correo ?? "",
         fechaNacimiento: defaultValues.fecha_nacimiento
@@ -277,10 +269,6 @@ export default function DocenteForm({
       const selectedSexo = sexos.find((s) => s.id === parseInt(formValues.sexo));
       const selectedPais = paises.find((p) => p.id === parseInt(formValues.pais));
       const selectedMunicipio = municipios.find((m) => m.id === parseInt(formValues.municipio));
-      const selectedNivelAcademico = nivelesAcademicos.find(
-        (n) => n.id === parseInt(formValues.nivelAcademico)
-      );
-
       const selectedProfesion = profesiones.find(
         (p) => p.id === parseInt(formValues.profesiones)
       );
@@ -288,19 +276,25 @@ export default function DocenteForm({
         !selectedSexo ||
         !selectedPais ||
         !selectedMunicipio ||
-        !selectedNivelAcademico ||
         !selectedProfesion
       ) {
         alert("Por favor complete todos los campos requeridos");
         return;
       }
 
+      const selectedNivelAcademico = selectedProfesion.academic_level;
+      if (!selectedNivelAcademico) {
+        alert("La profesión seleccionada no tiene un nivel académico asociado.");
+        return;
+      }
 
       // --- Crear FormData ---
       const formData = new FormData();
       formData.append("nombres", formValues.nombres);
       formData.append("apellido_paterno", formValues.apellido_paterno);
-      formData.append("apellido_materno", formValues.apellido_materno);
+      if (formValues.apellido_materno.trim()) {
+        formData.append("apellido_materno", formValues.apellido_materno.trim());
+      }
       formData.append("cedula_identidad", stripCedula(formValues.cedulaIdentidad));
       formData.append("telefono", formValues.telefono);
       formData.append("correo", formValues.correo);
@@ -441,7 +435,7 @@ export default function DocenteForm({
             />
           </div>
           <div>
-            <label className="block text-gray-700 font-medium mb-1">Segundo Apellido</label>
+            <label className="block text-gray-700 font-medium mb-1">Segundo Apellido (opcional)</label>
             <input
               type="text"
               name="apellido_materno"
@@ -449,7 +443,6 @@ export default function DocenteForm({
               value={formValues.apellido_materno}
               onChange={handleInputChange}
               className="input-style"
-              required
             />
           </div>
 
@@ -487,21 +480,6 @@ export default function DocenteForm({
                 <option key={r.id} value={r.id}>{r.gender}</option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label className="block text-gray-700 font-medium mb-1">Nivel académico</label>
-            <SearchableSelect
-              options={nivelesAcademicos.map((r) => ({
-                value: r.id.toString(),
-                label: r.academicLevel,
-              }))}
-              value={formValues.nivelAcademico}
-              onChange={(value) =>
-                setFormValues((prev) => ({ ...prev, nivelAcademico: value }))
-              }
-              placeholder="Buscar nivel académico..."
-            />
           </div>
 
           <div>

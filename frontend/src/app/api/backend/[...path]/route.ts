@@ -18,11 +18,30 @@ const HOP_BY_HOP_HEADERS = [
   'upgrade',
 ]
 
+// `request.nextUrl.origin` usa el host con el que arrancó el servidor
+// (p. ej. http://0.0.0.0:3000), no el de la petición, así que no sirve para
+// comparar. Se compara el host del Origin con el de la petición: según el
+// proxy/túnel, el host llega en `host`, en `x-forwarded-host` o en ambos
+// (algunos túneles reescriben el Origin al host local).
+function isSameOrigin(request: NextRequest) {
+  const origin = request.headers.get('origin')
+  if (!origin) return false
+
+  let originHost: string
+  try {
+    originHost = new URL(origin).host
+  } catch {
+    return false
+  }
+
+  return [request.headers.get('host'), request.headers.get('x-forwarded-host')]
+    .some((host) => host === originHost)
+}
+
 async function forward(request: NextRequest, { params }: RouteContext) {
   const method = request.method.toUpperCase()
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const origin = request.headers.get('origin')
-    if (!origin || origin !== request.nextUrl.origin) {
+    if (!isSameOrigin(request)) {
       return NextResponse.json(
         { message: 'Origen de solicitud no permitido' },
         { status: 403 },
@@ -59,6 +78,10 @@ async function forward(request: NextRequest, { params }: RouteContext) {
   for (const header of HOP_BY_HOP_HEADERS) headers.delete(header)
   headers.delete('cookie')
   headers.delete('authorization')
+  // Llamada servidor-a-servidor: se descarta el Origin del navegador para que
+  // la verificación CSRF del backend no rechace peticiones legítimas cuando el
+  // frontend se abre desde otra IP o un túnel. Aquí ya se validó same-origin.
+  headers.delete('origin')
 
   const token = request.cookies.get('token')?.value
   if (token) headers.set('cookie', `token=${token}`)

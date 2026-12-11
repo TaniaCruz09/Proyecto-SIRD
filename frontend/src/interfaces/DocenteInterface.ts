@@ -10,7 +10,7 @@ export interface Docente {
   id: number,
   nombres: string,
   apellido_paterno: string,
-  apellido_materno: string,
+  apellido_materno?: string,
   cedula_identidad: string,
   telefono: string,
   fecha_nacimiento: Date,

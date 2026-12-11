@@ -9,7 +9,6 @@ import {
   IsString,
   MaxLength,
   MinLength,
-  ValidateIf,
 } from 'class-validator';
 import {
   AcademicLevelEntity,
@@ -32,16 +31,15 @@ export class DocentesDTO {
   @MaxLength(100)
   nombres: string;
 
-  @IsOptional()
-  @ValidateIf(o => !o.apellido_materno)
+  @IsNotEmpty()
   @IsString()
   @MaxLength(50)
-  apellido_paterno?: string;
+  apellido_paterno: string;
 
   @IsOptional()
-  @ValidateIf(o => !o.apellido_paterno)
   @IsString()
   @MaxLength(50)
+  @Transform(({ value }) => (value === '' ? undefined : value))
   apellido_materno?: string;
 
 

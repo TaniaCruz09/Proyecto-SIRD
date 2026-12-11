@@ -41,10 +41,14 @@ async function bootstrap() {
   app.use((req, res, next) => {
     const method = (req.method ?? 'GET').toUpperCase();
     const hasCookieSession = Boolean(req.cookies?.token);
+    const origin = req.get('origin');
+    // Solo se valida cuando el navegador envía Origin (peticiones cross-site).
+    // Las llamadas servidor-a-servidor (frontend -> backend) no lo envían.
     if (
       hasCookieSession &&
       !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
-      !corsOrigins.includes(req.get('origin') ?? '')
+      origin &&
+      !corsOrigins.includes(origin)
     ) {
       res.status(403).json({
         statusCode: 403,

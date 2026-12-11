@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     "localhost:3000",
     "192.168.1.136",
     "192.168.1.136:3000",
+    "sf722sf7-3000.use2.devtunnels.ms",
   ],
 };
 
