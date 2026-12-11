@@ -176,15 +176,16 @@ describe('PromocionService.obtenerSugerencias', () => {
       condiciones.some(
         (condicion) =>
           condicion.includes('NOT EXISTS') &&
-          condicion.includes('"anioOrigen"."anio_lectivo"'),
+          condicion.includes('"anioOrigen"."anio_lectivo"') &&
+          condicion.includes('otra.activo = true'),
       ),
     ).toBe(true);
   });
 });
 
 describe('PromocionService.listarGrupos', () => {
-  it('devuelve el total y los pendientes, y omite los grupos ya promovidos', async () => {
-    const { servicio } = crearServicio({
+  it('devuelve todos los grupos e indica cuáles tienen estudiantes pendientes', async () => {
+    const { servicio, inscripcionRepo } = crearServicio({
       modo: 'listar',
       gruposDestino: [
         grupoEntidad({ id: 1, gradoId: 2, grado: 'Séptimo', orden: 1 }),
@@ -198,9 +199,16 @@ describe('PromocionService.listarGrupos', () => {
 
     const grupos = await servicio.listarGrupos(1);
 
-    expect(grupos).toHaveLength(1);
+    expect(grupos).toHaveLength(2);
     expect(grupos[0]).toEqual(
       expect.objectContaining({ id: 1, estudiantes: 5, pendientes: 2 }),
+    );
+    expect(grupos[1]).toEqual(
+      expect.objectContaining({ id: 2, estudiantes: 4, pendientes: 0 }),
+    );
+    expect(inscripcionRepo.query).toHaveBeenCalledWith(
+      expect.stringContaining('AND otra.activo = true'),
+      [[1, 2], 2027],
     );
   });
 });

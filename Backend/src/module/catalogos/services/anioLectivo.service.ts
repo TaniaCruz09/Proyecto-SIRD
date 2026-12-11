@@ -787,7 +787,8 @@ export class AnioLectivoService {
         userId: number,
     ): Promise<AnioLectivo> {
         return await this.anioLectivoRepo.manager.transaction(async (manager) => {
-            const anioLectivo = await manager.getRepository(AnioLectivo).findOne({
+            const anioLectivoRepo = manager.getRepository(AnioLectivo);
+            const anioLectivo = await anioLectivoRepo.findOne({
                 where: { id },
                 relations: ['organizacionEscolar', 'organizacionEscolar.grupos'],
             });
@@ -865,8 +866,28 @@ export class AnioLectivoService {
             // Registrar el usuario que eliminó y la fecha de eliminación
             anioLectivo.deleted_at = new Date();
             anioLectivo.deleted_at_id = userId;
+            anioLectivo.isActive = false;
 
-            return await manager.getRepository(AnioLectivo).save(anioLectivo);
+            const eliminado = await anioLectivoRepo.save(anioLectivo);
+            const aniosRestantes = await anioLectivoRepo.find({
+                where: { deleted_at: IsNull() },
+                order: { anio_lectivo: 'DESC', id: 'DESC' },
+            });
+            const cambiosActivo = calcularCambiosAnioActivo(aniosRestantes);
+
+            if (cambiosActivo.length > 0) {
+                const now = new Date();
+                for (const { anio, isActive } of cambiosActivo) {
+                    anio.isActive = isActive;
+                    anio.update_at = now;
+                    anio.user_update_id = userId ?? anio.user_update_id;
+                }
+                await anioLectivoRepo.save(
+                    cambiosActivo.map(({ anio }) => anio),
+                );
+            }
+
+            return eliminado;
         });
     }
 }

@@ -22,11 +22,16 @@ type Actualizacion = {
  * Construye un manager transaccional falso que registra cada UPDATE lanzado,
  * de modo que se pueda verificar POR QUÉ PROPIEDAD se filtra cada tabla.
  */
-const crearManagerMock = (anioLectivo: Record<string, unknown> | null) => {
+const crearManagerMock = (
+  anioLectivo: Record<string, unknown> | null,
+  aniosRestantes: Record<string, unknown>[] = [],
+) => {
   const actualizaciones: Actualizacion[] = [];
+  const guardadosAnios: unknown[] = [];
 
   const repositorio = (entidad: { name: string }) => ({
     findOne: jest.fn().mockResolvedValue(anioLectivo),
+    find: jest.fn().mockResolvedValue(aniosRestantes),
     save: jest.fn(async (valor: unknown) => valor),
     update: jest.fn(
       async (
@@ -52,7 +57,13 @@ const crearManagerMock = (anioLectivo: Record<string, unknown> | null) => {
   });
 
   const manager = {
-    getRepository: jest.fn((entidad: { name: string }) => repositorio(entidad)),
+    getRepository: jest.fn((entidad: { name: string }) => ({
+      ...repositorio(entidad),
+      save: jest.fn(async (valor: unknown) => {
+        if (entidad.name === 'AnioLectivo') guardadosAnios.push(valor);
+        return valor;
+      }),
+    })),
     transaction: jest.fn(),
   };
 
@@ -74,13 +85,13 @@ const crearManagerMock = (anioLectivo: Record<string, unknown> | null) => {
     {} as never,
   );
 
-  return { servicio, actualizaciones };
+  return { servicio, actualizaciones, guardadosAnios };
 };
 
-const crearAnioConGrupos = () => ({
+const crearAnioConGrupos = (anio_lectivo = 2026, isActive = true) => ({
   id: 1,
-  anio_lectivo: 2026,
-  isActive: true,
+  anio_lectivo,
+  isActive,
   organizacionEscolar: [
     {
       id: 50,
@@ -147,6 +158,28 @@ describe('AnioLectivoService.deleteAnioLectivo', () => {
       (item) => item.entidad === GrupoAsignaturaConEstudiantes.name,
     );
     expect(matriculas).toHaveLength(0);
+  });
+
+  it('reactiva el año lectivo anterior más reciente al eliminar el activo', async () => {
+    const { servicio, guardadosAnios } = crearManagerMock(
+      { ...crearAnioConGrupos(2027), id: 3 },
+      [
+        { id: 2, anio_lectivo: 2026, isActive: false },
+        { id: 1, anio_lectivo: 2025, isActive: false },
+      ],
+    );
+
+    await servicio.deleteAnioLectivo(3, 7);
+
+    const sincronizacion = guardadosAnios.at(-1) as Record<string, unknown>[];
+    expect(sincronizacion).toEqual([
+      expect.objectContaining({
+        id: 2,
+        anio_lectivo: 2026,
+        isActive: true,
+        user_update_id: 7,
+      }),
+    ]);
   });
 
   it('lanza NotFound cuando el año no existe', async () => {

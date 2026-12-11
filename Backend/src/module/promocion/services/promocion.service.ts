@@ -132,6 +132,7 @@ export class PromocionService {
                         ON a2.id = o2."anioLectivo_id"
                      WHERE otra."estudianteId" = gce."estudianteId"
                        AND otra.deleted_at IS NULL
+                       AND otra.activo = true
                        AND a2.anio_lectivo > $2
                   )
                   THEN gce."estudianteId"
@@ -154,23 +155,19 @@ export class PromocionService {
       ]),
     );
 
-    const disponibles: GrupoConEstudiantes[] = [];
+    const resultado: GrupoConEstudiantes[] = [];
 
     for (const grupo of grupos) {
       const conteo = conteoPorGrupo.get(grupo.id) ?? { total: 0, pendientes: 0 };
 
-      // Sin estudiantes pendientes el grupo ya se terminó de promover (todos
-      // pasaron de año o quedaron como "no continúa"): no vuelve a ofrecerse.
-      if (conteo.pendientes === 0) continue;
-
-      disponibles.push({
+      resultado.push({
         ...grupo,
         estudiantes: conteo.total,
         pendientes: conteo.pendientes,
       });
     }
 
-    return disponibles;
+    return resultado;
   }
 
   /**
@@ -974,6 +971,7 @@ export class PromocionService {
             ON a2.id = o2."anioLectivo_id"
          WHERE otra."estudianteId" = inscripcion."estudianteId"
            AND otra.deleted_at IS NULL
+           AND otra.activo = true
            AND a2.anio_lectivo > "anioOrigen"."anio_lectivo"
       )`,
       )
