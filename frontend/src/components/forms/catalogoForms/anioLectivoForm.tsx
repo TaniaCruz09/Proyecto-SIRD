@@ -227,34 +227,31 @@ export function AnioLectivoForm({ defaultValues, onSuccess }: AnioLectivoFormPro
     [defaultValues],
   );
 
-  const autoPreviewPeriodos = useMemo<PreviewPeriodo[]>(() => {
-    if (!periodoSeleccionado || totalPeriodos <= 0 || selectedCortes.length === 0) {
-      return [];
-    }
+  const cortesInsuficientes =
+    Boolean(periodoSeleccionado) &&
+    totalPeriodos > 0 &&
+    selectedCortes.length > 0 &&
+    selectedCortes.length < totalPeriodos;
 
-    const baseCortes = Math.floor(selectedCortes.length / totalPeriodos);
-    const remainder = selectedCortes.length % totalPeriodos;
-    let currentIndex = 0;
-
-    return Array.from({ length: totalPeriodos }, (_, index) => {
-      const orden = index + 1;
-      const cortesEnPeriodo = baseCortes + (index < remainder ? 1 : 0);
-      const cortes = selectedCortes.slice(currentIndex, currentIndex + cortesEnPeriodo);
-      currentIndex += cortesEnPeriodo;
-
-      return {
-        orden,
-        nombre: `${periodoSeleccionado.nombre || "Periodo"} ${orden}`,
-        abreviatura: `${periodoSeleccionado.prefijo_abreviatura || "P"}${orden}`,
-        cortes,
-      };
-    });
-  }, [periodoSeleccionado, selectedCortes, totalPeriodos]);
+  // Se calcula de forma sincrónica para mostrar el error sin pasar por la
+  // vista previa (ni esperar la respuesta del backend).
+  const errorCortesInsuficientes =
+    cortesInsuficientes && periodoSeleccionado
+      ? `Debes seleccionar al menos ${totalPeriodos} cortes para ${periodoSeleccionado.nombre.toLowerCase()}; solo seleccionaste ${selectedCortes.length}.`
+      : null;
 
   // La vista previa la calcula el backend para que coincida exactamente
   // con lo que se guardará (y para mostrar sus mismos errores de validación).
   useEffect(() => {
     if (!periodoSeleccionado || selectedCortes.length === 0) {
+      setPreviewRemoto(null);
+      setErrorPreview(null);
+      return;
+    }
+
+    // Con cortes insuficientes el error ya se muestra de inmediato, así que no
+    // se pide la vista previa (evita el parpadeo de una división inválida).
+    if (cortesInsuficientes) {
       setPreviewRemoto(null);
       setErrorPreview(null);
       return;
@@ -293,14 +290,15 @@ export function AnioLectivoForm({ defaultValues, onSuccess }: AnioLectivoFormPro
       cancelado = true;
       clearTimeout(temporizador);
     };
-  }, [periodoSeleccionado, selectedCortes, cortesDisponibles]);
+  }, [periodoSeleccionado, selectedCortes, cortesInsuficientes, cortesDisponibles]);
 
-  const previewPeriodos =
-    previewRemoto && previewRemoto.length > 0
-      ? previewRemoto
-      : autoPreviewPeriodos.length > 0
-        ? autoPreviewPeriodos
-        : savedPreviewPeriodos;
+  const previewPeriodos = previewRemoto && previewRemoto.length > 0 ? previewRemoto : savedPreviewPeriodos;
+  const previewPendiente =
+    Boolean(periodoSeleccionado) &&
+    selectedCortes.length > 0 &&
+    !cortesInsuficientes &&
+    previewRemoto === null;
+  const errorPreviewVisible = errorCortesInsuficientes ?? errorPreview;
 
   const tieneCortesSuficientes = !periodoSeleccionado || selectedCortes.length >= totalPeriodos;
   const configuracionValida = Boolean(periodoSeleccionado) && selectedCortes.length > 0 && tieneCortesSuficientes;
@@ -338,7 +336,7 @@ export function AnioLectivoForm({ defaultValues, onSuccess }: AnioLectivoFormPro
       toast({
         title: "Configuración inválida",
         description: !tieneCortesSuficientes && totalPeriodos > 0
-          ? `Debes seleccionar al menos ${totalPeriodos} cortes para ${periodoSeleccionado.nombre.toLowerCase()}.`
+          ? `Debes seleccionar al menos ${totalPeriodos} cortes para ${periodoSeleccionado.nombre.toLowerCase()}; solo seleccionaste ${selectedCortes.length}.`
           : "Debes seleccionar un período del catálogo y al menos un corte.",
         variant: "destructive",
       });
@@ -584,9 +582,13 @@ export function AnioLectivoForm({ defaultValues, onSuccess }: AnioLectivoFormPro
               </div>
 
               <div className="mt-5 grid gap-4 lg:grid-cols-2">
-                {errorPreview ? (
+                {errorPreviewVisible ? (
                   <div className="rounded-[24px] border border-red-200 bg-red-50 p-5 text-sm font-medium text-red-700 lg:col-span-2">
-                    {errorPreview}
+                    {errorPreviewVisible}
+                  </div>
+                ) : previewPendiente ? (
+                  <div className="rounded-[24px] border border-dashed border-stone-200 bg-stone-50 p-5 text-sm text-stone-500 lg:col-span-2">
+                    Calculando la vista previa de la división de cortes...
                   </div>
                 ) : previewPeriodos.length > 0 ? (
                   previewPeriodos.map((periodo) => (
