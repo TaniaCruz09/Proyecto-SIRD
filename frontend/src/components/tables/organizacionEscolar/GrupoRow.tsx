@@ -3,6 +3,7 @@ import { anioEstaActivo } from '@/utils/anio-lectivo';
 import DeleteGruposModal from '@/components/modals/organizacionEscolar/gruposEscolares/DeleteGruposModal';
 import EditGrupoModal from '@/components/modals/organizacionEscolar/gruposEscolares/EditGrupoModal';
 import { GrupoEscolar } from '@/interfaces';
+import { nombreCompleto } from '@/utils/nombres';
 import { useRouter } from 'next/navigation';
 import React from 'react'
 import { FaChildren } from 'react-icons/fa6';
@@ -24,7 +25,7 @@ export default function GrupoRow({ fetchGrupos, grupo, onShowDetail }: GrupoRowP
             <td className="p-3 border-b border-gray-200">{grupo.grado?.grades ?? "Sin grado"}</td>
             <td className="p-3 border-b border-gray-200">{grupo.seccion?.seccion ?? "Sin sección"}</td>
             <td className="p-3 border-b border-gray-200">{grupo.organizacionEscolar?.turno?.turno ?? "Sin turno"}</td>
-            <td className="p-3 border-b border-gray-200">{grupo.docenteGuia ? `${grupo.docenteGuia.nombres} ${grupo.docenteGuia.apellido_paterno} ${grupo.docenteGuia.apellido_materno}` : "Sin docente guía"}</td>
+            <td className="p-3 border-b border-gray-200">{grupo.docenteGuia ? nombreCompleto(grupo.docenteGuia) : "Sin docente guía"}</td>
             <td className="p-3 px-2 py-2 border-b border-gray-200 text-center">
                 {anioEstaActivo(grupo.organizacionEscolar?.anio_lectivo?.isActive) ? (
                     <EditGrupoModal grupo={grupo} fetchGrupos={fetchGrupos} />

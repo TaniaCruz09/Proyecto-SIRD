@@ -141,11 +141,8 @@ export default function RegisterEstudentForm({ defeaultValues: defaultValues, on
 
   const setInputValidity = (input: HTMLInputElement | HTMLSelectElement | null, message: string) => {
     if (!input) return;
+    // En blur solo se marca la validez: robar el foco aqui impide cerrar el modal.
     input.setCustomValidity(message);
-    if (message) {
-      input.focus();
-      input.reportValidity();
-    }
   };
 
   // Validar un campo requerido al perder foco (sin Yup)
@@ -308,10 +305,14 @@ export default function RegisterEstudentForm({ defeaultValues: defaultValues, on
       const rawMessage = String(validationError?.message || "").toLowerCase();
       if (rawMessage.includes("cedula") || rawMessage.includes("cédula") || rawMessage.includes("identity")) {
         setInputValidity(identityCardRef.current, "Ya existe una persona con esta cedula");
+        identityCardRef.current?.focus();
+        identityCardRef.current?.reportValidity();
         return;
       }
       if (rawMessage.includes("codigo") || rawMessage.includes("código") || rawMessage.includes("studentcode")) {
         setInputValidity(studentCodeRef.current, "Ya existe un estudiante con este codigo");
+        studentCodeRef.current?.focus();
+        studentCodeRef.current?.reportValidity();
         return;
       }
 
@@ -333,7 +334,14 @@ export default function RegisterEstudentForm({ defeaultValues: defaultValues, on
         const codeOk = await checkStudentCodeUnique(formValues.studentCode, studentCodeRef.current)
         const cedulaUnique = await checkCedulaUnique(formValues.identityCard, identityCardRef.current)
 
-        if (!codeOk || !cedulaUnique) return
+        if (!codeOk || !cedulaUnique) {
+          const invalid = [studentCodeRef.current, identityCardRef.current].find(
+            (input) => input && !input.checkValidity()
+          );
+          invalid?.focus();
+          invalid?.reportValidity();
+          return;
+        }
       }
 
       // No mostrar toast: el usuario ve la burbuja si aplica

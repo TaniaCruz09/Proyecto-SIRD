@@ -147,41 +147,74 @@ export default function BuscarAsignarEstudianteAutocomplete({
             {/* 📋 Resultados */}
             {filtered.length > 0 && (
                 <div className="absolute z-20 mt-2 w-full max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg">
-                    {filtered.map((student) => (
-                        <div
-                            key={student.id}
-                            onClick={() => handleAsignar(student)}
-                            className="flex items-center gap-3 p-3 hover:bg-slate-100 cursor-pointer"
-                        >
-                            <Avatar className="w-11 h-11 border-2 border-green-200">
-                                {student.profileImage ? (
-                                    <AvatarImage
-                                        src={getImageUrl(student.profileImage) || "/placeholder.svg"}
-                                        alt={student.name}
-                                    />
-                                ) : (
-                                    <AvatarFallback className="text-md font-bold bg-green-100 text-green-700">
-                                        {`${student.name.split(" ")
-                                            .map((n: string) => n[0])
-                                            .join("")
-                                            .slice(0, 1)}${student.lastName.split("")
+                    {filtered.map((student) => {
+                        const asignado = estaAsignado(student);
+                        const grupoAsignado = getGrupoAsignadoLabel(student);
+
+                        return (
+                            <div
+                                key={student.id}
+                                onClick={() => handleAsignar(student)}
+                                title={
+                                    asignado
+                                        ? `Ya asignado este año lectivo a ${grupoAsignado ?? "otro grupo"}`
+                                        : undefined
+                                }
+                                className={`flex items-center gap-3 p-3 cursor-pointer ${
+                                    asignado
+                                        ? "bg-red-50 hover:bg-red-100 border-l-4 border-red-500"
+                                        : "hover:bg-slate-100 border-l-4 border-transparent"
+                                }`}
+                            >
+                                <Avatar
+                                    className={`w-11 h-11 border-2 ${
+                                        asignado ? "border-red-300" : "border-green-200"
+                                    }`}
+                                >
+                                    {student.profileImage ? (
+                                        <AvatarImage
+                                            src={getImageUrl(student.profileImage) || "/placeholder.svg"}
+                                            alt={student.name}
+                                        />
+                                    ) : (
+                                        <AvatarFallback
+                                            className={`text-md font-bold text-black ${
+                                                asignado ? "bg-red-100" : "bg-green-100"
+                                            }`}
+                                        >
+                                            {`${student.name.split(" ")
                                                 .map((n: string) => n[0])
                                                 .join("")
-                                                .slice(0, 1)}`}
-                                    </AvatarFallback>
-                                )}
-                            </Avatar>
+                                                .slice(0, 1)}${student.lastName.split("")
+                                                    .map((n: string) => n[0])
+                                                    .join("")
+                                                    .slice(0, 1)}`}
+                                        </AvatarFallback>
+                                    )}
+                                </Avatar>
 
-                            <div>
-                                <p className="font-semibold text-slate-800">
-                                    {student.name} {student.lastName}
-                                </p>
-                                <p className="text-xs text-slate-500">
-                                    Código: {student.studentCode}
-                                </p>
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-semibold text-slate-900">
+                                        {student.name} {student.lastName}
+                                    </p>
+                                    <p className="text-xs text-slate-500">
+                                        Código: {student.studentCode}
+                                    </p>
+                                    {asignado && (
+                                        <p className="text-xs font-semibold text-slate-900">
+                                            Ya asignado a {grupoAsignado ?? "otro grupo"} este año lectivo
+                                        </p>
+                                    )}
+                                </div>
+
+                                {asignado && (
+                                    <span className="ml-auto shrink-0 rounded-full bg-red-500 px-2 py-1 text-xs font-semibold text-black">
+                                        Ya asignado
+                                    </span>
+                                )}
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
         </div>

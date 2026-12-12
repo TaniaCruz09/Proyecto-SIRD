@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "NODE_ENV=development next dev -p 3000",
+    "dev": "cross-env NODE_ENV=development next dev -p 3000",
     "build": "next build",
     "start": "next start",
     "lint": "eslint ."
@@ -42,6 +42,7 @@
     "@types/node": "^20",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "cross-env": "^10.1.0",
     "eslint": "^9.39.4",
     "eslint-config-next": "^16.2.4",
     "globals": "^17.5.0",

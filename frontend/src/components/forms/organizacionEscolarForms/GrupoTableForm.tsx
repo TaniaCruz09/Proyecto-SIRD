@@ -17,6 +17,7 @@ import {
 } from '@/utils/grupos';
 import { saveGrupo } from '@/actions/organizacionEscolarMethods/GrupoEscolarMethods/GrupoEscolarMethods';
 import { Button } from "@/components/ui/button"
+import { nombreCompleto } from '@/utils/nombres';
 
 interface GrupoTableForm {
     idOrganizacion: number;
@@ -253,7 +254,7 @@ export default function GrupoTableForm({ idOrganizacion, gruposExistentes, onSuc
                                 <SelectContent>
                                     {docentes.map((docente) => (
                                         <SelectItem key={docente.id} value={docente.id.toString()}>
-                                            {`${docente.nombres} ${docente.apellido_paterno} ${docente.apellido_materno}`}
+                                            {nombreCompleto(docente)}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

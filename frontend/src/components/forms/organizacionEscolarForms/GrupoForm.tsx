@@ -12,6 +12,7 @@ import {
     gradosSinOcupar,
     seccionesSinOcupar,
 } from '@/utils/grupos';
+import { nombreCompleto } from '@/utils/nombres';
 
 interface GrupoFormProp {
     defaultValues?: GrupoEscolar | null;
@@ -241,7 +242,7 @@ export default function GrupoForm({ defaultValues, onSuccess, organizacionEscola
                 <option value="">Docente Guia</option>
                 {docentes?.map((r) => (
                     <option key={r.id} value={r.id}>
-                        {r.nombres} {r.apellido_materno} {r.apellido_paterno}
+                        {nombreCompleto(r)}
                     </option>
                 ))}
             </select>

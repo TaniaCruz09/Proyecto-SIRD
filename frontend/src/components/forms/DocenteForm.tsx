@@ -183,11 +183,8 @@ export default function DocenteForm({
 
   const setInputValidity = (input: HTMLInputElement | null, message: string) => {
     if (!input) return;
+    // En blur solo se marca la validez: robar el foco aqui impide cerrar el modal.
     input.setCustomValidity(message);
-    if (message) {
-      input.focus();
-      input.reportValidity();
-    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -252,9 +249,6 @@ export default function DocenteForm({
     e.preventDefault();
 
     try {
-      if (formRef.current && !formRef.current.reportValidity()) {
-        return;
-      }
       const cedulaOk = validateCedulaLength(cedulaRef.current, formValues.cedulaIdentidad)
       const telefonoOk = validateTelefono(telefonoRef.current, formValues.telefono)
       const cedulaUnique = await checkCedulaUnique(formValues.cedulaIdentidad, cedulaRef.current)
@@ -262,6 +256,9 @@ export default function DocenteForm({
         telefonoEmergenciaRef.current,
         formValues.telefonoContactoEmergencia
       )
+      if (formRef.current && !formRef.current.reportValidity()) {
+        return;
+      }
       if (!cedulaOk || !telefonoOk || !cedulaUnique || !telEmergenciaOk) {
         return;
       }
@@ -361,6 +358,8 @@ export default function DocenteForm({
 
       if (/c[eé]dula/i.test(String(mensaje))) {
         setInputValidity(cedulaRef.current, String(mensaje));
+        cedulaRef.current?.focus();
+        cedulaRef.current?.reportValidity();
         return;
       }
 
