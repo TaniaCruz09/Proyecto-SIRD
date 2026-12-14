@@ -122,7 +122,7 @@ export default function AsignarEstudiantesAGrupo() {
             >
                 ← Regresar
             </button>
-            {!editable && <AvisoSoloLectura anio={anioLectivo} className="mb-4 text-left" />}
+            {grupos && !editable && <AvisoSoloLectura anio={anioLectivo} className="mb-4 text-left" />}
 
             {/* Contenedor de encabezado y buscador en dos columnas */}
             <div className="mb-8 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-lg sm:px-8">

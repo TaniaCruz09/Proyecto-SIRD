@@ -217,7 +217,7 @@ export default function AddClasesOrganizacionEscolarPage() {
       >
         ← Regresar
       </button>
-      {!editable && <AvisoSoloLectura anio={anio?.anio_lectivo} className="mb-4 text-left" />}
+      {anio && !editable && <AvisoSoloLectura anio={anio?.anio_lectivo} className="mb-4 text-left" />}
       <h1 style={{ fontWeight: "bold", fontSize: "24px" }}>Asignación de Materias</h1>
       <p style={{ color: "#6b7280" }}>Gestiona las materias para el grupo seleccionado</p>
 

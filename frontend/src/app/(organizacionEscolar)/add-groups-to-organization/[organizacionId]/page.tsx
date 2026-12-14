@@ -124,7 +124,7 @@ export default function OrganizationGroups() {
                 </div>
             </div>
 
-            {!editable && <AvisoSoloLectura anio={anio?.anio_lectivo} className="text-left" />}
+            {anio && !editable && <AvisoSoloLectura anio={anio?.anio_lectivo} className="text-left" />}
 
             {/* Formulario para agregar grupos */}
             {editable && (
