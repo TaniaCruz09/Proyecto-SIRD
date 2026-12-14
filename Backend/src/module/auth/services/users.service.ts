@@ -225,8 +225,10 @@ async resetPassword(tempToken: string, newPassword: string) {
   }
 
   async getUsers() {
-    const users = await this.userRepository.find({ relations: ['roles', 'docente'] });
-    return users;
+    return this.userRepository.find({
+      where: { isActive: true },
+      relations: ['roles', 'docente'],
+    });
   }
 
   async getUserById(id: number): Promise<User> {
@@ -288,10 +290,27 @@ async resetPassword(tempToken: string, newPassword: string) {
   // }
 
   async deleted(id: number): Promise<User> {
-    const index = await this.userRepository.findOne({ where: { id }, relations: ['roles', 'docente'] });
-    if (!index) {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
       throw new NotFoundException('Usuario no encontrado');
     }
-    return await this.userRepository.remove(index)
+
+    if (!user.isActive) {
+      return user;
+    }
+
+    // El usuario no se borra físicamente para no romper las referencias de
+    // auditoría (user_create_id, user_update_id, deleted_at_id) de los catálogos.
+    await this.userRepository.manager.transaction(async (manager) => {
+      await manager.update(User, { id }, { isActive: false });
+      await manager.update(
+        AuthSession,
+        { userId: id, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+    });
+
+    user.isActive = false;
+    return user;
   }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHash } from 'crypto';
 import * as bcrypt from 'bcrypt';
@@ -181,5 +181,61 @@ describe('UserService reset code delivery', () => {
     await service.generateResetCode('test@example.com');
 
     expect(mailer.sendMail).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('UserService delete', () => {
+  const buildService = (user: Record<string, unknown> | null) => {
+    const updates: Array<{
+      entity: unknown;
+      criteria: Record<string, unknown>;
+      partial: Record<string, unknown>;
+    }> = [];
+    const userRepository = {
+      findOne: async () => user,
+      manager: {
+        transaction: async (callback: (manager: unknown) => Promise<unknown>) =>
+          callback({
+            update: async (
+              entity: unknown,
+              criteria: Record<string, unknown>,
+              partial: Record<string, unknown>,
+            ) => {
+              updates.push({ entity, criteria, partial });
+              return { affected: 1 };
+            },
+          }),
+      },
+    };
+    const service = new UserService(
+      userRepository as any,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
+
+    return { service, updates };
+  };
+
+  it('desactiva el usuario y revoca sus sesiones en lugar de borrar la fila', async () => {
+    const user = { id: 1, isActive: true } as any;
+    const { service, updates } = buildService(user);
+
+    const result = await service.deleted(1);
+
+    expect(result.isActive).toBe(false);
+    expect(updates).toHaveLength(2);
+    expect(updates[0]).toMatchObject({
+      criteria: { id: 1 },
+      partial: { isActive: false },
+    });
+    expect(updates[1].criteria).toMatchObject({ userId: 1 });
+    expect(updates[1].partial.revokedAt).toBeInstanceOf(Date);
+  });
+
+  it('lanza NotFound si el usuario no existe', async () => {
+    const { service } = buildService(null);
+
+    await expect(service.deleted(99)).rejects.toThrow(NotFoundException);
   });
 });
